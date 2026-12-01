@@ -146,7 +146,7 @@ Register entities on `TypeOrmDataSource` and the route in `src/apps/api/routes`.
 - Replacing links drops the removed product and keeps the hint of a product that stays.
 - Saving an order snapshots cost, code, brand, and name; total is the sum of rounded lines.
 - A second order for the same supplier: the first `GET` returns `lines: []` and the same `totalCost`; the sheet shows the first order's quantities as `lastQuantity`.
-- A product omitted on the second order has `lastQuantity: null` on the sheet.
+- A product omitted on the second order has `lastQuantity: null` on the sheet, including every stored variant. Saving does not copy the previous quantity onto a product left at zero. Editing that order shows `0` in the entry.
 - Quantity `0`, negative, duplicate product, empty lines, unknown supplier, unlinked product, and missing cost are rejected.
 - `itemName` "Chocolatina fresa" with catalog name "Chocolatina" is stored as catalog `CHOCOLATINA` and item `CHOCOLATINA fresa`. The same product and name on two input lines becomes one line with the quantities added.
 - A catalog cost change after save does not change the saved line.

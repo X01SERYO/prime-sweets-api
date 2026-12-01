@@ -140,9 +140,9 @@ export class Supplier {
 }
 
 function mergeItems(existing: SupplierProductItem[], group: SavedPurchaseLineHint[] | undefined): SupplierProductItem[] {
-  const items = existing.map(item => ({
+  const items: SupplierProductItem[] = existing.map(item => ({
     itemName: item.itemName,
-    lastQuantity: group ? null : item.lastQuantity
+    lastQuantity: null
   }));
   if (!group) return items;
   for (const line of group) {

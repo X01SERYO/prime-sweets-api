@@ -88,6 +88,45 @@ test('dropping lines keeps the total', () => {
   assert.equal(order.totalCost, 1601);
 });
 
+test('saving an order clears variants left at zero', () => {
+  const supplier = Supplier.rehydrate({
+    id: 'sup-1',
+    name: 'ACME',
+    products: [
+      {
+        productId: 'ame-002',
+        previousQuantity: null,
+        lastQuantity: 10,
+        lastUnitCost: 800,
+        lastItemName: 'AME002',
+        items: [{ itemName: 'AME002', lastQuantity: 10 }]
+      },
+      {
+        productId: 'other',
+        previousQuantity: null,
+        lastQuantity: 4,
+        lastUnitCost: 100,
+        lastItemName: 'OTRO',
+        items: [{ itemName: 'OTRO', lastQuantity: 4 }]
+      }
+    ]
+  });
+
+  supplier.applySavedLines(
+    [{ productId: 'ame-002', quantity: 25, unitCost: 800, itemName: 'AME002' }],
+    true
+  );
+
+  const products = supplier.toPrimitives().products;
+  const ordered = products.find(product => product.productId === 'ame-002');
+  const omitted = products.find(product => product.productId === 'other');
+  assert.equal(ordered?.lastQuantity, 25);
+  assert.equal(ordered?.items[0]?.lastQuantity, 25);
+  assert.equal(omitted?.lastQuantity, null);
+  assert.equal(omitted?.items[0]?.lastQuantity, null);
+  assert.equal(omitted?.previousQuantity, 4);
+});
+
 test('an empty order, a bad quantity, a missing cost, and a blank name are rejected', () => {
   assert.throws(() => PurchaseOrder.create('po-1', 'sup-1', [], createdAt), PurchaseOrderEmptyError);
   assert.throws(

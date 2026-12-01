@@ -1,6 +1,6 @@
 # Database backup and restore
 
-**Status:** Specified. The workflow file is not in the repository until implementation starts.
+**Status:** The workflow file is on `feat/platform-adjustments`. The Sunday run starts only after that branch is merged into `main` and both secrets exist.
 
 Neon’s free plan keeps about six hours of restore history (1 GB cap). This project keeps its own weekly copy outside Neon.
 
@@ -9,7 +9,7 @@ Neon’s free plan keeps about six hours of restore history (1 GB cap). This pro
 | Item | Choice |
 |---|---|
 | Frequency | Every Sunday at 03:00 America/Bogota (`0 8 * * 0` UTC) |
-| How | GitHub Actions workflow to add at `.github/workflows/database-backup.yml` (`schedule` + `workflow_dispatch`). `pg_dump` custom format, then encrypt, then `actions/upload-artifact@v4`. No dump endpoint on the API. |
+| How | GitHub Actions workflow `.github/workflows/database-backup.yml` (`schedule` + `workflow_dispatch`). `pg_dump` custom format, then encrypt, then `actions/upload-artifact@v4`. No dump endpoint on the API. |
 | Tool | `pg_dump` custom format, then AES-256 (`openssl enc -aes-256-cbc -pbkdf2`) |
 | Connection | Direct Neon URL in secret `DATABASE_URL_DIRECT` (no pooler) |
 | Where | GitHub Actions artifact on this private repository |

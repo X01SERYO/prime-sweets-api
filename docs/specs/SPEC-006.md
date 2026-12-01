@@ -18,13 +18,13 @@ The UI guide is [SPEC-007](../../../prime-sweets-ui/docs/specs/SPEC-007.md).
 | `retail-sales` | One day, review = close | Payment method on the day when an invoice is generated. Totals grouped by method. |
 | `purchasing` | Last quantity per product, one name | Last quantities per variant on the new-order payload. |
 | `itemNames` | Shared helper | Called on every name write (product, line, customer). |
-| Backup | Neon history only | Specified in `docs/operations/backups.md`. The workflow file is added when this item is implemented. |
+| Backup | Neon history only | Workflow file is in the repo. It runs after merge to `main`, with the two secrets set. |
 | Accounting | None | Last item. No route until the owner defines PDR-006 §8. |
 | WhatsApp | None | Still none. |
 
 Build order:
 
-1. Add the backup workflow from `operations/backups.md`, set the secrets, run it once, and record the date in that file.
+1. The backup workflow file is in the repo. Still to do: secrets, merge to `main`, one manual run, and the date in `operations/backups.md`.
 2. Quantity rounding and name normalization (no new routes).
 3. Voided invoice read, if a regression is found, and `DELETE` draft.
 4. Per-variant last quantities.

@@ -30,7 +30,7 @@ This index is the map of project documents. Runtime descriptions below match the
 | [data-model/](./data-model/README.md) | Entities, tables, and relations verified in code and migrations | Catalog, customers, sales, and the invoice sequence. There is no Sales Day table. Load Sheet, invoice list, and invoice document are projections and have no table. |
 | [flows/](./flows/README.md) | Business/application flows verified in code | Identity, catalog, customers, sales by delivery date, Load Sheet, invoice listing, invoice generation, and Alegra outbound sync. Remaining gaps are listed, not invented. |
 | [technical-debt.md](./technical-debt.md) | Central register of technical debt, hypotheses, and pending technical decisions | Active. Living register updated as items are resolved. |
-| [operations/backups.md](./operations/backups.md) | Weekly encrypted `pg_dump` outside Neon, retention, and restore steps | Specified. The workflow file is not in the repo yet. |
+| [operations/backups.md](./operations/backups.md) | Weekly encrypted `pg_dump` outside Neon, retention, and restore steps | Workflow file is on the feature branch. It runs after merge to `main`. |
 
 ## Keep / consolidate / create
 

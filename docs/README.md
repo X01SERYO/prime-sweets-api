@@ -23,10 +23,14 @@ This index is the map of project documents. Runtime descriptions below match the
 | [pdrs/PDR-005.md](./pdrs/PDR-005.md) | Supplier purchase orders (Pedidos) | Implemented. The feature record. Runtime shape is in architecture, data-model, and flows. |
 | [specs/SPEC-005.md](./specs/SPEC-005.md) | Implementation guide for PDR-005 | Implemented in `purchasing`. |
 | [adrs/ADR-005.md](./adrs/ADR-005.md) | Purchasing is a separate context; only the last order keeps lines | Accepted. The `purchasing` context follows it. |
+| [pdrs/PDR-006.md](./pdrs/PDR-006.md) | Platform adjustments: modes, payment catalog, draft delete, invoice marks, accounting cut, backup | Proposal. Not a description of the running API. |
+| [specs/SPEC-006.md](./specs/SPEC-006.md) | Implementation guide for PDR-006 | Proposed. Do not copy it into architecture, data-model, or flows until the code lands. |
+| [adrs/ADR-006.md](./adrs/ADR-006.md) | Mode and payment stay on the existing sale; accounting is a read; backup is operations | Proposed. Binding for PDR-006. |
 | [architecture/](./architecture/README.md) | C4 model of **the current API** | Implemented. One C4 set only. |
 | [data-model/](./data-model/README.md) | Entities, tables, and relations verified in code and migrations | Catalog, customers, sales, and the invoice sequence. There is no Sales Day table. Load Sheet, invoice list, and invoice document are projections and have no table. |
 | [flows/](./flows/README.md) | Business/application flows verified in code | Identity, catalog, customers, sales by delivery date, Load Sheet, invoice listing, invoice generation, and Alegra outbound sync. Remaining gaps are listed, not invented. |
 | [technical-debt.md](./technical-debt.md) | Central register of technical debt, hypotheses, and pending technical decisions | Active. Living register updated as items are resolved. |
+| [operations/backups.md](./operations/backups.md) | Weekly encrypted `pg_dump` outside Neon, retention, and restore steps | Specified. The workflow file is not in the repo yet. |
 
 ## Keep / consolidate / create
 

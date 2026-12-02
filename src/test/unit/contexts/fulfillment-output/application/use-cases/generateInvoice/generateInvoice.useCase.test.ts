@@ -77,6 +77,18 @@ test('GenerateInvoiceUseCase - rejects a draft and renders a voided sale as void
   assert.equal(voided.value?.invoiceNumber, 'INV-00001');
 });
 
+test('GenerateInvoiceUseCase - renders a voided sale that was never numbered', async () => {
+  const current = sale('VOIDED');
+  current.invoiceNumber = null;
+  current.confirmedAt = null;
+  const result = await setup(current).run({ saleId: 's-1' });
+
+  assert.equal(result.isSuccess, true);
+  assert.equal(result.value?.voided, true);
+  assert.equal(result.value?.invoiceNumber, '');
+  assert.equal(result.value?.saleDate, '2026-11-05T12:00:00.000-05:00');
+});
+
 test('GenerateInvoiceUseCase - fails when the sale does not exist', async () => {
   const result = await setup(null).run({ saleId: 'missing' });
 

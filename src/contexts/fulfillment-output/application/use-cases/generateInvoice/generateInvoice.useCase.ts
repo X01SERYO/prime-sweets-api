@@ -28,11 +28,13 @@ export class GenerateInvoiceUseCase {
       return Result.fail(new SaleNotInvoiceableError(sale.id, sale.status));
     }
 
-    if (!sale.invoiceNumber) {
+    const voided = sale.status === 'VOIDED';
+    if (!sale.invoiceNumber && !voided) {
       return Result.fail(new InvoiceNumberMissingError(sale.id));
     }
 
-    if (!sale.confirmedAt) {
+    const saleDate = sale.confirmedAt ?? (voided ? `${sale.deliveryDate}T12:00:00.000-05:00` : null);
+    if (!saleDate) {
       return Result.fail(new InvoiceSaleDateMissingError(sale.id));
     }
 
@@ -49,10 +51,10 @@ export class GenerateInvoiceUseCase {
     const document = InvoiceDocument.compose({
       company,
       customer,
-      invoiceNumber: sale.invoiceNumber,
-      saleDate: sale.confirmedAt,
+      invoiceNumber: sale.invoiceNumber ?? '',
+      saleDate,
       deliveryDate: sale.deliveryDate,
-      voided: sale.status === 'VOIDED',
+      voided,
       lines: sale.lines
     });
 

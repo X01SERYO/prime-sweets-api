@@ -12,6 +12,7 @@ import {
   updateSaleItemNameSchema,
   removeSaleItemSchema,
   confirmSaleSchema,
+  deleteSaleSchema,
   voidSaleSchema,
   setSaleDeliveryDateSchema,
   assignSaleCustomerSchema
@@ -80,6 +81,11 @@ export function createSalesRouter(container: AppContainer) {
       );
     }
   );
+
+  router.delete('/:id', validateRequest(deleteSaleSchema), async (req: Request, res: Response) => {
+    const useCase = container.get('sales.application.delete_sale_use_case');
+    return httpResponse(res, await useCase.run({ saleId: routeParam(req.params.id) }));
+  });
 
   router.delete(
     '/:id/items/:itemId',

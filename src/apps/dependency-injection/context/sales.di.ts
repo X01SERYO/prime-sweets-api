@@ -14,6 +14,7 @@ import { ConfirmSaleUseCase } from '@/contexts/sales/application/use-cases/confi
 import { ReopenSaleUseCase } from '@/contexts/sales/application/use-cases/reopenSale/reopenSale.useCase';
 import { SetSaleDeliveryDateUseCase } from '@/contexts/sales/application/use-cases/setSaleDeliveryDate/setSaleDeliveryDate.useCase';
 import { AssignSaleCustomerUseCase } from '@/contexts/sales/application/use-cases/assignSaleCustomer/assignSaleCustomer.useCase';
+import { DeleteSaleUseCase } from '@/contexts/sales/application/use-cases/deleteSale/deleteSale.useCase';
 import { VoidSaleUseCase } from '@/contexts/sales/application/use-cases/voidSale/voidSale.useCase';
 import { GetSaleUseCase } from '@/contexts/sales/application/use-cases/getSale/getSale.useCase';
 import { ListSalesUseCase } from '@/contexts/sales/application/use-cases/listSales/listSales.useCase';
@@ -104,6 +105,11 @@ export function registerSalesDependencies(container: ContainerBuilder): void {
 
   container
     .register('sales.application.void_sale_use_case', VoidSaleUseCase)
+    .addArgument(saleRepoRef);
+
+  container
+    .register('sales.application.delete_sale_use_case', DeleteSaleUseCase)
+    .addArgument(saleRepoRef)
     .addArgument(saleRepoRef);
 
   container

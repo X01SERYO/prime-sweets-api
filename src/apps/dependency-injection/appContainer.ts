@@ -30,6 +30,7 @@ import { ListSalesUseCase } from '@/contexts/sales/application/use-cases/listSal
 import { RemoveSaleItemUseCase } from '@/contexts/sales/application/use-cases/removeSaleItem/removeSaleItem.useCase';
 import { UpdateSaleItemNameUseCase } from '@/contexts/sales/application/use-cases/updateSaleItemName/updateSaleItemName.useCase';
 import { UpdateSaleItemQuantityUseCase } from '@/contexts/sales/application/use-cases/updateSaleItemQuantity/updateSaleItemQuantity.useCase';
+import { DeleteSaleUseCase } from '@/contexts/sales/application/use-cases/deleteSale/deleteSale.useCase';
 import { VoidSaleUseCase } from '@/contexts/sales/application/use-cases/voidSale/voidSale.useCase';
 import { GetRetailDayUseCase } from '@/contexts/retail-sales/application/use-cases/getRetailDay/getRetailDay.useCase';
 import { GetTodayRetailDayUseCase } from '@/contexts/retail-sales/application/use-cases/getTodayRetailDay/getTodayRetailDay.useCase';
@@ -79,6 +80,7 @@ export interface AppContainer {
   get(id: 'sales.application.reopen_sale_use_case'): ReopenSaleUseCase;
   get(id: 'sales.application.confirm_sale_use_case'): ConfirmSaleUseCase;
   get(id: 'sales.application.void_sale_use_case'): VoidSaleUseCase;
+  get(id: 'sales.application.delete_sale_use_case'): DeleteSaleUseCase;
   get(id: 'retail.application.get_today_retail_day_use_case'): GetTodayRetailDayUseCase;
   get(id: 'retail.application.get_retail_day_use_case'): GetRetailDayUseCase;
   get(id: 'retail.application.add_retail_item_use_case'): AddRetailItemUseCase;

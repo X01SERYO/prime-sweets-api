@@ -104,6 +104,12 @@ export const assignSaleCustomerSchema: RequestValidationSchema = {
   })
 };
 
+export const deleteSaleSchema: RequestValidationSchema = {
+  params: z.object({
+    id: z.string().trim().min(1, 'Sale id is required')
+  })
+};
+
 export const voidSaleSchema: RequestValidationSchema = {
   params: z.object({
     id: z.string().trim().min(1, 'Sale id is required')

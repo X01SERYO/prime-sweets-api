@@ -17,7 +17,7 @@ export class DeleteSaleUseCase {
     if (!sale) {
       return Result.fail(new SaleNotFoundError(saleId));
     }
-    if (!sale.isDraft() && !sale.isVoided()) {
+    if (!sale.isDraft()) {
       return Result.fail(new SaleNotDraftError(saleId));
     }
 

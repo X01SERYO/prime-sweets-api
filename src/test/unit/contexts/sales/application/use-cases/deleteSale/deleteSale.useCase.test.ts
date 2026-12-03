@@ -40,7 +40,7 @@ test('DeleteSaleUseCase - removes a draft', async () => {
   assert.deepEqual(discarded, ['s-1']);
 });
 
-test('DeleteSaleUseCase - removes a voided sale', async () => {
+test('DeleteSaleUseCase - rejects a voided sale', async () => {
   const voided = draft()
     .addItem(SaleItem.create({ id: 'it-1', productId: 'p-1', itemName: 'Item 1', quantity: 1, wholesalePrice: 1000, wholesaleCost: 600 }))
     .confirm('001', '2026-11-04')
@@ -48,8 +48,8 @@ test('DeleteSaleUseCase - removes a voided sale', async () => {
   const { useCase, discarded } = setup(voided);
   const result = await useCase.run({ saleId: 's-1' });
 
-  assert.equal(result.isSuccess, true);
-  assert.deepEqual(discarded, ['s-1']);
+  assert.ok(result.error instanceof SaleNotDraftError);
+  assert.deepEqual(discarded, []);
 });
 
 test('DeleteSaleUseCase - rejects a confirmed sale and a missing sale', async () => {

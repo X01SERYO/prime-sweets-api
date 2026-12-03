@@ -6,7 +6,6 @@ import { InvoiceCustomerQuery } from '@/contexts/fulfillment-output/application/
 import { CompanyProfileQuery } from '@/contexts/fulfillment-output/application/ports/outbound/companyProfileQuery.port';
 import { InvoiceCompanyProfile } from '@/contexts/fulfillment-output/domain/entities/invoiceDocument';
 import { SaleNotFoundForInvoiceError } from '@/contexts/fulfillment-output/domain/errors/saleNotFoundForInvoice.error';
-import { SaleNotInvoiceableError } from '@/contexts/fulfillment-output/domain/errors/saleNotInvoiceable.error';
 import { CustomerNotFoundForInvoiceError } from '@/contexts/fulfillment-output/domain/errors/customerNotFoundForInvoice.error';
 import { CompanyProfileNotConfiguredError } from '@/contexts/fulfillment-output/domain/errors/companyProfileNotConfigured.error';
 
@@ -67,13 +66,18 @@ test('GenerateInvoiceUseCase - renders a confirmed sale without allocating a new
   assert.equal(result.value?.companyName, 'Configured Company');
 });
 
-test('GenerateInvoiceUseCase - rejects a draft and renders a voided sale as voided', async () => {
+test('GenerateInvoiceUseCase - renders a draft with the provisional mark and a voided sale as voided', async () => {
   const draft = await setup(sale('DRAFT')).run({ saleId: 's-1' });
   const voided = await setup(sale('VOIDED')).run({ saleId: 's-1' });
 
-  assert.ok(draft.error instanceof SaleNotInvoiceableError);
+  assert.equal(draft.isSuccess, true);
+  assert.equal(draft.value?.draft, true);
+  assert.equal(draft.value?.voided, false);
+  assert.equal(draft.value?.invoiceNumber, '');
+  assert.equal(draft.value?.saleDate, '2026-11-05T12:00:00.000-05:00');
   assert.equal(voided.isSuccess, true);
   assert.equal(voided.value?.voided, true);
+  assert.equal(voided.value?.draft, false);
   assert.equal(voided.value?.invoiceNumber, 'INV-00001');
 });
 

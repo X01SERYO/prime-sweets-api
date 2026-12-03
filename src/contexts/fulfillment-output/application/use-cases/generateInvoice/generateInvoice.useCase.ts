@@ -24,16 +24,17 @@ export class GenerateInvoiceUseCase {
       return Result.fail(new SaleNotFoundForInvoiceError(dto.saleId));
     }
 
-    if (sale.status !== 'CONFIRMED' && sale.status !== 'VOIDED') {
+    const voided = sale.status === 'VOIDED';
+    const draft = sale.status === 'DRAFT';
+    if (!voided && !draft && sale.status !== 'CONFIRMED') {
       return Result.fail(new SaleNotInvoiceableError(sale.id, sale.status));
     }
 
-    const voided = sale.status === 'VOIDED';
-    if (!sale.invoiceNumber && !voided) {
+    if (!sale.invoiceNumber && !voided && !draft) {
       return Result.fail(new InvoiceNumberMissingError(sale.id));
     }
 
-    const saleDate = sale.confirmedAt ?? (voided ? `${sale.deliveryDate}T12:00:00.000-05:00` : null);
+    const saleDate = sale.confirmedAt ?? (voided || draft ? `${sale.deliveryDate}T12:00:00.000-05:00` : null);
     if (!saleDate) {
       return Result.fail(new InvoiceSaleDateMissingError(sale.id));
     }
@@ -55,6 +56,7 @@ export class GenerateInvoiceUseCase {
       saleDate,
       deliveryDate: sale.deliveryDate,
       voided,
+      draft,
       lines: sale.lines
     });
 

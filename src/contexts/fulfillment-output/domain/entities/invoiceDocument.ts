@@ -48,6 +48,7 @@ export type InvoiceDocumentPrimitives = {
   saleDate: string;
   deliveryDate: string;
   voided: boolean;
+  draft: boolean;
   lines: InvoiceLinePrimitives[];
   subtotal: number;
   total: number;
@@ -67,6 +68,7 @@ export class InvoiceDocument {
     saleDate: string;
     deliveryDate: string;
     voided?: boolean;
+    draft?: boolean;
     lines: InvoiceLineSource[];
   }): InvoiceDocument {
     const lines = params.lines.map(line => ({
@@ -94,6 +96,7 @@ export class InvoiceDocument {
       saleDate: params.saleDate,
       deliveryDate: params.deliveryDate,
       voided: params.voided === true,
+      draft: params.draft === true,
       lines,
       subtotal,
       total: subtotal

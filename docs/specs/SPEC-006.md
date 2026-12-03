@@ -20,6 +20,7 @@ The UI guide is [SPEC-007](../../../prime-sweets-ui/docs/specs/SPEC-007.md).
 | `itemNames` | Shared helper | Called on every name write (product, line, customer). |
 | Backup | Neon history only | Workflow file is in the repo. It runs after merge to `main`, with the two secrets set. |
 | Accounting | None | Last item. No route until the owner defines PDR-006 §8. |
+| Invoice number | One sequence per delivery date | One sequence per week. See §10. |
 | WhatsApp | None | Still none. |
 
 Build order:
@@ -29,7 +30,9 @@ Build order:
 3. Voided invoice read, if a regression is found, and `DELETE` draft.
 4. Per-variant last quantities.
 5. Payment catalog, `mode`, retail invoice, grouped totals, closes.
-6. Accounting read, last, and only after the owner defines PDR-006 §8.
+6. Weekly invoice numbers (§10).
+7. Same-name customer confirm (§11).
+8. Accounting read, last, and only after the owner defines PDR-006 §8.
 
 ## 1. Names and quantities
 
@@ -126,7 +129,7 @@ Retail: the open business day. Wholesale counter: sales with `mode = COUNTER` an
 
 ## 7. Accounting
 
-Do not add routes in this batch. When the owner defines the screen, add one query use case whose formulas are copied into PDR-006 §8 first. Sums use the same money columns as the operational screens. Voided sales stay out of money figures. The use case is the last change in SPEC-006.
+Do not add routes in this batch. When the owner defines the screen, add one query use case whose formulas are copied into PDR-006 §8 first. Sums use the same money columns as the operational screens. Voided sales stay out of money figures. That route is last, after §10 and §11.
 
 ## 8. Backup
 
@@ -139,6 +142,25 @@ No application code. Operators:
 
 ## 9. Errors (stable codes)
 
-`SALE_NOT_FOUND`, `SALE_NOT_DRAFT`, `PAYMENT_METHOD_REQUIRED`, `PAYMENT_METHOD_NOT_ALLOWED`, `PAYMENT_METHOD_UNKNOWN`, `NO_SALES_TO_CLOSE`, `RETAIL_DAY_ALREADY_CLOSED`.
+`SALE_NOT_FOUND`, `SALE_NOT_DRAFT`, `PAYMENT_METHOD_REQUIRED`, `PAYMENT_METHOD_NOT_ALLOWED`, `PAYMENT_METHOD_UNKNOWN`, `NO_SALES_TO_CLOSE`, `RETAIL_DAY_ALREADY_CLOSED`, `CUSTOMER_NAME_EXISTS`.
+
+## 10. Weekly invoice numbers
+
+This section replaces the per-delivery-date sequence in [SPEC.md](./SPEC.md) for confirmations after it is built. PDR-006 §11 is the business rule. The UI shows the number the API stored and does not allocate one.
+
+- The week is Monday through Sunday in `America/Bogota`.
+- The first confirmed invoice of that week is `001`. The next confirmation in the same week takes the next integer. Digits only, at least three places, no prefix.
+- A voided sale keeps its number. The number is not reused.
+- Numbers already issued stay as stored. This change does not rewrite them.
+- Uniqueness is one number per week, not per delivery date. The unique index moves from `(invoice_business_date, invoice_number)` to the week plus the number.
+
+## 11. Customer with the same name
+
+PDR-007 §3.6. Today a duplicate is the document type plus the document number (`CustomerAlreadyExistsError`). This section adds the name check. The UI dialog is in SPEC-007 §3.
+
+- Compare the trimmed name with case, accents, and extra spaces ignored.
+- A match returns `409` and `CUSTOMER_NAME_EXISTS`, plus the existing customer id. No row is written.
+- The same request with `confirmSameName: true` creates another customer with that name.
+- A document collision still rejects the create. `confirmSameName` does not bypass it.
 
 No translated text in the domain.

@@ -4,6 +4,8 @@ import { Customer } from '@/contexts/customers/domain/entities/customer';
 import { CustomerRepository } from '@/contexts/customers/application/ports/outbound/customer.repository';
 import { CreateCustomerUseCase } from '@/contexts/customers/application/use-cases/createCustomer/createCustomer.useCase';
 import { CustomerAlreadyExistsError } from '@/contexts/customers/domain/errors/customerAlreadyExists.error';
+import { CustomerNameExistsError } from '@/contexts/customers/domain/errors/customerNameExists.error';
+import { customerNameKey } from '@/contexts/customers/domain/customerName';
 import { InvalidCustomerError } from '@/contexts/customers/domain/errors/invalidCustomer.error';
 
 const ids = { next: () => `id-${Math.random()}` };
@@ -21,6 +23,11 @@ class InMemoryCustomerRepository implements CustomerRepository {
         (c) => c.documentType.toLowerCase() === documentType.toLowerCase() && c.documentNumber === documentNumber
       ) ?? null
     );
+  }
+
+  async findByName(name: string): Promise<Customer | null> {
+    const key = customerNameKey(name);
+    return this.customers.find(customer => customerNameKey(customer.name) === key) ?? null;
   }
 
   async search(term: string): Promise<Customer[]> {
@@ -110,6 +117,26 @@ test('CreateCustomerUseCase - returns the repository conflict when the document 
 
   assert.equal(result.isSuccess, false);
   assert.ok(result.error instanceof CustomerAlreadyExistsError);
+});
+
+test('CreateCustomerUseCase - rejects the same name with a different document', async () => {
+  const repository = new InMemoryCustomerRepository();
+  await repository.save(
+    Customer.create({
+      id: 'cust-1',
+      documentType: 'CC',
+      documentNumber: '10203040',
+      name: 'Alejandra Castro'
+    })
+  );
+  const useCase = new CreateCustomerUseCase(repository, ids);
+  const result = await useCase.run({
+    documentType: 'CC',
+    documentNumber: '999',
+    name: 'alejandra  castro'
+  });
+  assert.equal(result.isSuccess, false);
+  assert.ok(result.error instanceof CustomerNameExistsError);
 });
 
 test('CreateCustomerUseCase - fails on missing mandatory fields', async () => {

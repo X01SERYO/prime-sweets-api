@@ -17,6 +17,10 @@ class InMemoryCustomerRepository implements CustomerRepository {
     return null;
   }
 
+  async findByName(_name: string): Promise<Customer | null> {
+    return null;
+  }
+
   async search(_term: string): Promise<Customer[]> {
     return [];
   }

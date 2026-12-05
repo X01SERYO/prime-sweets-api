@@ -156,11 +156,10 @@ This section replaces the per-delivery-date sequence in [SPEC.md](./SPEC.md) for
 
 ## 11. Customer with the same name
 
-PDR-007 §3.6. Today a duplicate is the document type plus the document number (`CustomerAlreadyExistsError`). This section adds the name check. The UI dialog is in SPEC-007 §3.
+PDR-007 §3.6. Today a duplicate is the document type plus the document number (`CustomerAlreadyExistsError`). This section adds the name check. The UI shows a toast and leaves the form open (SPEC-007 §3).
 
 - Compare the trimmed name with case, accents, and extra spaces ignored.
 - A match returns `409` and `CUSTOMER_NAME_EXISTS`, plus the existing customer id. No row is written.
-- The same request with `confirmSameName: true` creates another customer with that name.
-- A document collision still rejects the create. `confirmSameName` does not bypass it.
+- A document collision still rejects the create. Neither case offers a bypass flag. The seller edits the form and submits again.
 
 No translated text in the domain.

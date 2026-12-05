@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { Customer } from '@/contexts/customers/domain/entities/customer';
+import { customerNameKey } from '@/contexts/customers/domain/customerName';
 import { CustomerAlreadyExistsError } from '@/contexts/customers/domain/errors/customerAlreadyExists.error';
 import { CustomerRepository } from '@/contexts/customers/application/ports/outbound/customer.repository';
 import { CustomerEntity } from '@/contexts/customers/adapters/outbound/persistence/customer.entity';
@@ -24,6 +25,17 @@ export class TypeOrmCustomerRepository implements CustomerRepository {
       .andWhere('customer.document_number = :documentNumber', { documentNumber })
       .getOne();
 
+    return entity ? this.toDomain(entity) : null;
+  }
+
+  async findByName(name: string): Promise<Customer | null> {
+    const entity = await this.repo
+      .createQueryBuilder('customer')
+      .where(
+        "translate(upper(regexp_replace(btrim(customer.name), '\\s+', ' ', 'g')), 'ÁÉÍÓÚÜÑÀÈÌÒÙ', 'AEIOUUNAEIOU') = :key",
+        { key: customerNameKey(name) }
+      )
+      .getOne();
     return entity ? this.toDomain(entity) : null;
   }
 

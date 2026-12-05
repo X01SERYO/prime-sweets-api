@@ -31,6 +31,10 @@ class InMemoryCustomerRepository implements CustomerRepository {
     return null;
   }
 
+  async findByName(_name: string): Promise<Customer | null> {
+    return null;
+  }
+
   async search(term: string): Promise<Customer[]> {
     this.searchCalledWith = term;
     const lower = term.toLowerCase();

@@ -3,6 +3,7 @@ import { CustomerPrimitives } from '@/contexts/customers/domain/entities/custome
 import { CustomerRepository } from '@/contexts/customers/application/ports/outbound/customer.repository';
 import { CustomerNotFoundError } from '@/contexts/customers/domain/errors/customerNotFound.error';
 import { CustomerAlreadyExistsError } from '@/contexts/customers/domain/errors/customerAlreadyExists.error';
+import { CustomerNameExistsError } from '@/contexts/customers/domain/errors/customerNameExists.error';
 import { InvalidCustomerError } from '@/contexts/customers/domain/errors/invalidCustomer.error';
 import { UpdateCustomerDto } from '@/contexts/customers/application/dto/updateCustomer.dto';
 
@@ -38,6 +39,13 @@ export class UpdateCustomerUseCase {
       const existing = await this.customerRepository.findByDocument(targetDocType, targetDocNumber);
       if (existing && existing.id !== customer.id) {
         return Result.fail(new CustomerAlreadyExistsError(targetDocNumber));
+      }
+    }
+
+    if (dto.name !== undefined) {
+      const sameName = await this.customerRepository.findByName(dto.name);
+      if (sameName && sameName.id !== customer.id) {
+        return Result.fail(new CustomerNameExistsError(sameName.id));
       }
     }
 

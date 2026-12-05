@@ -5,6 +5,7 @@ import { CustomerRepository } from '@/contexts/customers/application/ports/outbo
 import { UpdateCustomerUseCase } from '@/contexts/customers/application/use-cases/updateCustomer/updateCustomer.useCase';
 import { CustomerNotFoundError } from '@/contexts/customers/domain/errors/customerNotFound.error';
 import { CustomerAlreadyExistsError } from '@/contexts/customers/domain/errors/customerAlreadyExists.error';
+import { customerNameKey } from '@/contexts/customers/domain/customerName';
 import { InvalidCustomerError } from '@/contexts/customers/domain/errors/invalidCustomer.error';
 
 class InMemoryCustomerRepository implements CustomerRepository {
@@ -20,6 +21,11 @@ class InMemoryCustomerRepository implements CustomerRepository {
         (c) => c.documentType.toLowerCase() === documentType.toLowerCase() && c.documentNumber === documentNumber
       ) ?? null
     );
+  }
+
+  async findByName(name: string): Promise<Customer | null> {
+    const key = customerNameKey(name);
+    return this.customers.find(customer => customerNameKey(customer.name) === key) ?? null;
   }
 
   async search(_term: string): Promise<Customer[]> {

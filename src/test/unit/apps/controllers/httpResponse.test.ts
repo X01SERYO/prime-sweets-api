@@ -12,6 +12,7 @@ function response() {
   return {
     state,
     res: {
+      locals: {} as { failure?: unknown },
       status(code: number) {
         state.status = code;
         return this;
@@ -23,6 +24,25 @@ function response() {
     }
   };
 }
+
+test('httpResponse rounds unit quantities to two decimals and leaves money alone', () => {
+  const ok = response();
+  httpResponse(ok.res as never, Result.ok({
+    quantity: 1.265,
+    lastQuantity: 10.044,
+    wholesalePrice: 1500.129,
+    lines: [{ quantity: 2.255, totalPrice: 9.999 }]
+  }));
+  assert.deepEqual(ok.state.body, {
+    success: true,
+    data: {
+      quantity: 1.27,
+      lastQuantity: 10.04,
+      wholesalePrice: 1500.129,
+      lines: [{ quantity: 2.26, totalPrice: 9.999 }]
+    }
+  });
+});
 
 test('httpResponse maps success, not found, unauthorized, domain, and unknown errors', () => {
   const ok = response();

@@ -43,7 +43,7 @@ Build order:
 - Customer name: same sentence case as an extra (one display name, not a catalog prefix).
 - Apply in the create and update use cases of catalog products, sale items, and customers. The HTTP layer does not trim with a second rule.
 
-Unit quantities in list and invoice responses are rounded to one decimal with half-up before JSON encoding. Money stays two decimals. Do not change the stored column type in this batch unless a query shows the float is produced by a sum in SQL; in that case round in the query (`ROUND(qty, 1)`), not in the controller.
+Unit quantities in list and invoice responses are rounded to two decimals with half-up before JSON encoding. The JSON number keeps a point; the UI prints the comma. Money is not rounded here. Do not change the stored column type in this batch unless a query shows the float is produced by a sum in SQL; in that case round in the query (`ROUND(qty, 2)`), not in the controller.
 
 ## 2. Draft delete
 

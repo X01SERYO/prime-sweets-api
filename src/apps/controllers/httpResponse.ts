@@ -4,11 +4,34 @@ import { DomainError } from '@/shared/domain/errors/domainError';
 import { NotFoundError } from '@/shared/domain/errors/notFound.error';
 import { UnauthorizedError } from '@/shared/domain/errors/unauthorized.error';
 
+function roundQuantity(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function isUnitQuantity(key: string): boolean {
+  return key === 'quantity' || key.endsWith('Quantity');
+}
+
+function roundUnitQuantities(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(roundUnitQuantities);
+  }
+  if (value instanceof Date || value === null || typeof value !== 'object') {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      isUnitQuantity(key) && typeof child === 'number' ? roundQuantity(child) : roundUnitQuantities(child)
+    ])
+  );
+}
+
 export function httpResponse<T>(res: Response, result: Result<T>, successStatus = 200): Response {
   if (result.isSuccess) {
     return res.status(successStatus).json({
       success: true,
-      data: result.value ?? null
+      data: roundUnitQuantities(result.value ?? null)
     });
   }
 

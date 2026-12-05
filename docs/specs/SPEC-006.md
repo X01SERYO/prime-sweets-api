@@ -152,7 +152,7 @@ This section replaces the per-delivery-date sequence in [SPEC.md](./SPEC.md) for
 - The first confirmed invoice of that week is `001`. The next confirmation in the same week takes the next integer. Digits only, at least three places, no prefix.
 - A voided sale keeps its number. The number is not reused.
 - Numbers already issued stay as stored. This change does not rewrite them.
-- Uniqueness is one number per week, not per delivery date. The unique index moves from `(invoice_business_date, invoice_number)` to the week plus the number.
+- Uniqueness for a new confirmation is one number per week. The sequence id is the Monday of the delivery date, and the next value is one past the highest numeric invoice already stored in that Monday–Sunday range, including voided sales. Issued numbers are not rewritten, so the existing per-delivery-date unique index stays: historical days can share a number inside one week.
 
 ## 11. Customer with the same name
 

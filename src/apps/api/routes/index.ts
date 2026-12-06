@@ -4,6 +4,7 @@ import { createBrandsRouter } from '@/contexts/catalog/adapters/inbound/http/bra
 import { createProductsRouter } from '@/contexts/catalog/adapters/inbound/http/products.route';
 import { createCustomersRouter } from '@/contexts/customers/adapters/inbound/http/customers.route';
 import { createSalesRouter } from '@/contexts/sales/adapters/inbound/http/sales.route';
+import { createPaymentMethodsRouter } from '@/contexts/sales/adapters/inbound/http/paymentMethods.route';
 import { createLoadSheetsRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/loadSheet.route';
 import { createInvoicesRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/invoices.route';
 import { createAuthRouter } from '@/contexts/identity/adapters/inbound/http/auth.route';
@@ -23,6 +24,7 @@ export function registerRoutes(app: Application, container: AppContainer) {
   app.use('/products', session, createProductsRouter(container));
   app.use('/customers', session, createCustomersRouter(container));
   app.use('/sales', session, createSalesRouter(container));
+  app.use('/payment-methods', session, createPaymentMethodsRouter(container));
   app.use('/retail-days', session, createRetailDaysRouter(container));
   app.use('/suppliers', session, createSuppliersRouter(container));
   app.use('/purchase-orders', session, createPurchaseOrdersRouter(container));

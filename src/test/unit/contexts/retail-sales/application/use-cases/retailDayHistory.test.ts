@@ -19,12 +19,6 @@ const chocolate = {
 class MemoryRetailDays implements RetailDayRepository {
   rows = new Map<string, RetailDay>();
 
-  async compactBefore(today: string): Promise<void> {
-    for (const [date, day] of this.rows) {
-      if (date < today) this.rows.set(date, day.compact());
-    }
-  }
-
   async findByBusinessDate(businessDate: string): Promise<RetailDay | null> {
     return this.rows.get(businessDate) ?? null;
   }
@@ -53,7 +47,7 @@ class MemoryRetailDays implements RetailDayRepository {
 }
 
 function day(date: string, quantity: number): RetailDay {
-  return RetailDay.create(date, date).addProduct(chocolate, quantity, date);
+  return RetailDay.create(date, date).addProduct(chocolate, quantity, date, 'cash');
 }
 
 test('list returns unreviewed days newest first and resolves the reviewer name', async () => {
@@ -66,7 +60,11 @@ test('list returns unreviewed days newest first and resolves the reviewer name',
   const useCase = new ListRetailDaysUseCase(
     days,
     { findNames: async () => new Map([['user-1', 'Ana']]) },
-    { today: () => '2026-11-14' }
+    {
+      listActive: async () => [],
+      findActiveById: async (id: string) => ({ id, code: id, name: id }),
+      findActiveByCode: async (code: string) => ({ id: code, code, name: code }),
+    }
   );
   const open = await useCase.run({ status: RetailDayStatus.Unreviewed, page: 1, pageSize: 10 });
   assert.equal(open.value?.total, 2);
@@ -84,7 +82,7 @@ test('review marks every selected day or none', async () => {
   const days = new MemoryRetailDays();
   days.rows.set('2026-11-13', day('2026-11-13', 2));
   days.rows.set('2026-11-12', day('2026-11-12', 1));
-  const useCase = new ReviewRetailDaysUseCase(days, { today: () => '2026-11-14' });
+  const useCase = new ReviewRetailDaysUseCase(days);
 
   const missing = await useCase.run({ dates: ['2026-11-13', '2026-11-01'], reviewerId: 'user-1' });
   assert.equal(missing.error instanceof RetailDayNotFoundError, true);
@@ -93,7 +91,7 @@ test('review marks every selected day or none', async () => {
   const ok = await useCase.run({ dates: ['2026-11-13', '2026-11-12'], reviewerId: 'user-1' });
   assert.equal(ok.value?.reviewed, 2);
   assert.equal(ok.value?.totalAmount, 4500);
-  assert.equal(days.rows.get('2026-11-13')?.items.length, 0);
+  assert.equal(days.rows.get('2026-11-13')?.items.length, 1);
   assert.equal(days.rows.get('2026-11-12')?.reviewedBy, 'user-1');
 
   const again = await useCase.run({ dates: ['2026-11-13', '2026-11-12'], reviewerId: 'user-2' });

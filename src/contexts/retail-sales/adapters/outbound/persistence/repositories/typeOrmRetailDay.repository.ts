@@ -8,15 +8,6 @@ import { RetailDayNotFoundError } from '@/contexts/retail-sales/domain/errors/re
 export class TypeOrmRetailDayRepository implements RetailDayRepository {
   constructor(private readonly dataSource: DataSource) {}
 
-  async compactBefore(today: string): Promise<void> {
-    await this.dataSource.query(
-      `UPDATE "retail_days"
-       SET "open_items" = NULL, "updated_at" = now()
-       WHERE "open_items" IS NOT NULL AND "business_date" < $1`,
-      [today]
-    );
-  }
-
   async findByBusinessDate(businessDate: string): Promise<RetailDay | null> {
     const entity = await this.dataSource.getRepository(RetailDayEntity).findOne({
       where: { businessDate },

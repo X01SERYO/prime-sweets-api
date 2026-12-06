@@ -18,12 +18,6 @@ const chocolate = {
 class MemoryRetailDays implements RetailDayRepository {
   rows = new Map<string, RetailDay>();
 
-  async compactBefore(today: string): Promise<void> {
-    for (const [date, day] of this.rows) {
-      if (date < today) this.rows.set(date, day.compact());
-    }
-  }
-
   async findByBusinessDate(businessDate: string): Promise<RetailDay | null> {
     return this.rows.get(businessDate) ?? null;
   }
@@ -54,7 +48,7 @@ function useCase(days: RetailDayRepository) {
 test('a past day returns a summary without lines and keeps its totals', async () => {
   const days = new MemoryRetailDays();
   const reviewed = RetailDay.create('day-1', '2026-11-13')
-    .addProduct(chocolate, 2, '2026-11-13')
+    .addProduct(chocolate, 2, '2026-11-13', 'cash')
     .review('user-1', new Date('2026-11-14T18:00:00.000Z'));
   days.rows.set('2026-11-13', reviewed);
 
@@ -63,10 +57,11 @@ test('a past day returns a summary without lines and keeps its totals', async ()
   assert.equal(result.isSuccess, true);
   assert.equal(result.value?.editable, false);
   assert.equal(result.value?.status, RetailDayStatus.Reviewed);
-  assert.deepEqual(result.value?.items, []);
+  assert.equal(result.value?.items.length, 0);
   assert.equal(result.value?.totalAmount, 3000);
   assert.equal(result.value?.reviewedByName, 'Ana');
-  assert.equal(days.rows.get('2026-11-13')?.items.length, 0);
+  assert.equal(days.rows.get('2026-11-13')?.items.length, 1);
+  assert.equal(days.rows.get('2026-11-13')?.cashAmount('cash'), 3000);
 });
 
 test('a missing day and a future or invalid date are rejected', async () => {

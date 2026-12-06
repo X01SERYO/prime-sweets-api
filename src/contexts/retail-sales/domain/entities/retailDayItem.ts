@@ -12,6 +12,7 @@ export type RetailDayItemPrimitives = {
   totalPrice: number;
   profit: number;
   hasCost: boolean;
+  paymentMethodId: string;
 };
 
 export type RetailProductSnapshot = {
@@ -39,7 +40,8 @@ export class RetailDayItem {
     readonly productName: string,
     readonly retailPrice: number,
     readonly retailCost: number | null,
-    private readonly _quantity: number
+    private readonly _quantity: number,
+    readonly paymentMethodId: string
   ) {}
 
   get quantity(): number {
@@ -61,7 +63,7 @@ export class RetailDayItem {
     return roundMoney((this.retailPrice - this.retailCost) * this._quantity);
   }
 
-  static fromSnapshot(snapshot: RetailProductSnapshot, quantity: number): RetailDayItem {
+  static fromSnapshot(snapshot: RetailProductSnapshot, quantity: number, paymentMethodId: string): RetailDayItem {
     if (!(snapshot.retailPrice > 0)) {
       throw new ProductWithoutRetailPriceError(snapshot.productId);
     }
@@ -73,7 +75,8 @@ export class RetailDayItem {
       snapshot.productName,
       snapshot.retailPrice,
       snapshot.retailCost,
-      quantity
+      quantity,
+      paymentMethodId
     );
   }
 
@@ -91,7 +94,8 @@ export class RetailDayItem {
       this.productName,
       this.retailPrice,
       this.retailCost,
-      quantity
+      quantity,
+      this.paymentMethodId
     );
   }
 
@@ -107,6 +111,7 @@ export class RetailDayItem {
       totalPrice: this.totalPrice,
       profit: this.profit,
       hasCost: this.hasCost,
+      paymentMethodId: this.paymentMethodId,
     };
   }
 }

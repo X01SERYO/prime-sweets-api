@@ -10,26 +10,29 @@ export class RetailDayMapper {
     entity.status = day.status;
     entity.totalAmount = day.totalAmount.toFixed(2);
     entity.totalProfit = day.totalProfit.toFixed(2);
-    entity.openItems = day.items.length === 0 ? null : day.items.map(toStoredItem);
+    entity.openItems = day.items.length === 0 ? null : toStoredItems(day.items);
     entity.reviewedAt = day.reviewedAt;
     entity.reviewedBy = day.reviewedBy;
     return entity;
   }
 
   static toDomain(entity: RetailDayEntity): RetailDay {
-    const items = (entity.openItems ?? []).map((item) =>
-      RetailDayItem.fromSnapshot(
-        {
-          productId: item.productId,
-          productCode: item.productCode,
-          brandName: item.brandName,
-          productName: item.productName,
-          retailPrice: Number(item.retailPrice),
-          retailCost: item.retailCost === null ? null : Number(item.retailCost),
-        },
-        item.quantity
-      )
-    );
+    const items = (entity.openItems ?? []).flatMap((item) => {
+      const snapshot = {
+        productId: item.productId,
+        productCode: item.productCode,
+        brandName: item.brandName,
+        productName: item.productName,
+        retailPrice: Number(item.retailPrice),
+        retailCost: item.retailCost === null || item.retailCost === undefined ? null : Number(item.retailCost),
+      };
+      const payments = item.payments?.length
+        ? item.payments
+        : [{ paymentMethodId: item.paymentMethodId ?? '', quantity: item.quantity ?? 0, amount: 0 }];
+      return payments.map((payment) =>
+        RetailDayItem.fromSnapshot(snapshot, Number(payment.quantity), payment.paymentMethodId ?? '')
+      );
+    });
 
     return RetailDay.rehydrate({
       id: entity.id,
@@ -44,16 +47,30 @@ export class RetailDayMapper {
   }
 }
 
-function toStoredItem(item: RetailDayItem): StoredRetailItem {
-  return {
-    productId: item.productId,
-    productCode: item.productCode,
-    brandName: item.brandName,
-    productName: item.productName,
-    retailPrice: item.retailPrice,
-    retailCost: item.retailCost,
-    quantity: item.quantity,
-  };
+function toStoredItems(items: RetailDayItem[]): StoredRetailItem[] {
+  const grouped = new Map<string, StoredRetailItem>();
+  for (const item of items) {
+    const payment = {
+      paymentMethodId: item.paymentMethodId,
+      quantity: item.quantity,
+      amount: item.totalPrice,
+    };
+    const current = grouped.get(item.productId);
+    if (!current) {
+      grouped.set(item.productId, {
+        productId: item.productId,
+        productCode: item.productCode,
+        brandName: item.brandName,
+        productName: item.productName,
+        retailPrice: item.retailPrice,
+        retailCost: item.retailCost,
+        payments: [payment],
+      });
+      continue;
+    }
+    current.payments?.push(payment);
+  }
+  return [...grouped.values()];
 }
 
 function normalizeDate(value: string | Date): string {

@@ -5,10 +5,14 @@ import { RetailDayRepository } from '@/contexts/retail-sales/application/ports/o
 import { RetailDay } from '@/contexts/retail-sales/domain/entities/retailDay';
 
 const today = '2026-11-14';
+const methods = {
+  listActive: async () => [],
+  findActiveById: async (id: string) => ({ id, code: id, name: id }),
+  findActiveByCode: async (code: string) => ({ id: code, code, name: code }),
+};
 
 function emptyRepo(): RetailDayRepository {
   return {
-    async compactBefore() {},
     async findByBusinessDate() {
       return null;
     },
@@ -31,7 +35,7 @@ test('the first read of today returns an empty editable day and stores nothing',
     inserted = true;
     return RetailDay.create('day-1', today);
   };
-  const useCase = new GetTodayRetailDayUseCase(repo, { findNames: async () => new Map() }, { today: () => today });
+  const useCase = new GetTodayRetailDayUseCase(repo, { findNames: async () => new Map() }, { today: () => today }, methods);
   const result = await useCase.run();
   assert.equal(result.value?.id, null);
   assert.equal(result.value?.businessDate, today);
@@ -48,7 +52,8 @@ test('a reviewed today includes the reviewer name', async () => {
   const useCase = new GetTodayRetailDayUseCase(
     repo,
     { findNames: async () => new Map([['user-1', 'Ana']]) },
-    { today: () => today }
+    { today: () => today },
+    methods
   );
   const result = await useCase.run();
   assert.equal(result.value?.editable, false);

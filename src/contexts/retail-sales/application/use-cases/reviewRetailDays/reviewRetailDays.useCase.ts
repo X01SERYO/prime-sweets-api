@@ -1,5 +1,4 @@
 import { Result } from '@/shared/application/result/result';
-import { BusinessCalendar } from '@/shared/application/ports/businessCalendar';
 import { RetailDayRepository } from '@/contexts/retail-sales/application/ports/outbound/retailDay.repository';
 import { RetailDay, RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
 import { RetailDayAlreadyReviewedError } from '@/contexts/retail-sales/domain/errors/retailDayAlreadyReviewed.error';
@@ -11,14 +10,9 @@ export type ReviewRetailDaysDto = {
 };
 
 export class ReviewRetailDaysUseCase {
-  constructor(
-    private readonly retailDays: RetailDayRepository,
-    private readonly calendar: BusinessCalendar
-  ) {}
+  constructor(private readonly retailDays: RetailDayRepository) {}
 
   async run(dto: ReviewRetailDaysDto): Promise<Result<{ reviewed: number; totalAmount: number; totalProfit: number }>> {
-    const today = this.calendar.today();
-    await this.retailDays.compactBefore(today);
     const dates = [...new Set(dto.dates)];
     const found: RetailDay[] = [];
     const missing: string[] = [];

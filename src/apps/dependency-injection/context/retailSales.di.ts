@@ -8,6 +8,7 @@ import { SetRetailItemQuantityUseCase } from '@/contexts/retail-sales/applicatio
 import { RemoveRetailItemUseCase } from '@/contexts/retail-sales/application/use-cases/removeRetailItem/removeRetailItem.useCase';
 import { ListRetailDaysUseCase } from '@/contexts/retail-sales/application/use-cases/listRetailDays/listRetailDays.useCase';
 import { ReviewRetailDaysUseCase } from '@/contexts/retail-sales/application/use-cases/reviewRetailDays/reviewRetailDays.useCase';
+import { SellRetailSetUseCase } from '@/contexts/retail-sales/application/use-cases/sellRetailSet/sellRetailSet.useCase';
 import { UserDisplayNameQuery } from '@/apps/dependency-injection/acl/userDisplayName.query';
 
 export function registerRetailSalesDependencies(container: ContainerBuilder): void {
@@ -37,7 +38,8 @@ export function registerRetailSalesDependencies(container: ContainerBuilder): vo
     .register('retail.application.get_today_retail_day_use_case', GetTodayRetailDayUseCase)
     .addArgument(retailDaysRef)
     .addArgument(reviewerRef)
-    .addArgument(calendarRef);
+    .addArgument(calendarRef)
+    .addArgument(new Reference('sales.domain.payment_method_repository'));
 
   container
     .register('retail.application.get_retail_day_use_case', GetRetailDayUseCase)
@@ -50,26 +52,37 @@ export function registerRetailSalesDependencies(container: ContainerBuilder): vo
     .addArgument(retailDaysRef)
     .addArgument(snapshotRef)
     .addArgument(calendarRef)
-    .addArgument(idsRef);
+    .addArgument(idsRef)
+    .addArgument(new Reference('sales.domain.payment_method_repository'));
 
   container
     .register('retail.application.set_retail_item_quantity_use_case', SetRetailItemQuantityUseCase)
     .addArgument(retailDaysRef)
-    .addArgument(calendarRef);
+    .addArgument(calendarRef)
+    .addArgument(new Reference('sales.domain.payment_method_repository'));
 
   container
     .register('retail.application.remove_retail_item_use_case', RemoveRetailItemUseCase)
     .addArgument(retailDaysRef)
-    .addArgument(calendarRef);
+    .addArgument(calendarRef)
+    .addArgument(new Reference('sales.domain.payment_method_repository'));
 
   container
     .register('retail.application.list_retail_days_use_case', ListRetailDaysUseCase)
     .addArgument(retailDaysRef)
     .addArgument(reviewerRef)
-    .addArgument(calendarRef);
+    .addArgument(new Reference('sales.domain.payment_method_repository'));
 
   container
     .register('retail.application.review_retail_days_use_case', ReviewRetailDaysUseCase)
+    .addArgument(retailDaysRef);
+
+  container
+    .register('retail.application.sell_retail_set_use_case', SellRetailSetUseCase)
     .addArgument(retailDaysRef)
-    .addArgument(calendarRef);
+    .addArgument(snapshotRef)
+    .addArgument(new Reference('sales.domain.payment_method_repository'))
+    .addArgument(calendarRef)
+    .addArgument(new Reference('fulfillment.infrastructure.company_profile_query'))
+    .addArgument(new Reference('customers.domain.customer_repository'));
 }

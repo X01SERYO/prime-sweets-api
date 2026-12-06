@@ -30,7 +30,6 @@ export class GetRetailDayUseCase {
       return Result.fail(new InvalidRetailDateError(businessDate));
     }
     const today = this.calendar.today();
-    await this.retailDays.compactBefore(today);
     const day = await this.retailDays.findByBusinessDate(businessDate);
     if (!day) {
       return Result.fail(new RetailDayNotFoundError(businessDate));

@@ -5,12 +5,15 @@ import { RetailDayRepository } from '@/contexts/retail-sales/application/ports/o
 import { BusinessCalendar } from '@/shared/application/ports/businessCalendar';
 import { RetailProductSnapshotProvider } from '@/contexts/retail-sales/application/ports/outbound/retailProductSnapshotProvider.port';
 import { RetailDayView, toRetailDayView } from '@/contexts/retail-sales/application/retailDayView';
-import { RetailDay } from '@/contexts/retail-sales/domain/entities/retailDay';
+import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
+import { RetailDay, RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
+import { methodIdFor, resolvePaymentMethodId } from '@/contexts/retail-sales/application/retailPaymentMethod';
 import { ProductNotFoundForRetailError } from '@/contexts/retail-sales/domain/errors/productNotFoundForRetail.error';
 
 export type AddRetailItemDto = {
   productId: string;
   quantity: number;
+  paymentMethodId?: string;
 };
 
 export class AddRetailItemUseCase {
@@ -18,7 +21,8 @@ export class AddRetailItemUseCase {
     private readonly retailDays: RetailDayRepository,
     private readonly snapshots: RetailProductSnapshotProvider,
     private readonly calendar: BusinessCalendar,
-    private readonly ids: IdGenerator
+    private readonly ids: IdGenerator,
+    private readonly methods: PaymentMethodRepository
   ) {}
 
   async run(dto: AddRetailItemDto): Promise<Result<RetailDayView>> {
@@ -29,27 +33,29 @@ export class AddRetailItemUseCase {
 
     try {
       const today = this.calendar.today();
-      await this.retailDays.compactBefore(today);
       const snapshot = await this.snapshots.getSnapshot(productId);
       if (!snapshot) {
         return Result.fail(new ProductNotFoundForRetailError(productId));
       }
 
+      const methodId = await resolvePaymentMethodId(this.methods, dto.paymentMethodId, RetailPaymentSplit.Cash);
+      const cashMethodId = await methodIdFor(this.methods, RetailPaymentSplit.Cash);
+      const nequiMethodId = await methodIdFor(this.methods, RetailPaymentSplit.Nequi);
       const existing = await this.retailDays.findByBusinessDate(today);
       if (existing) {
-        const updated = existing.addProduct(snapshot, dto.quantity, today);
+        const updated = existing.addProduct(snapshot, dto.quantity, today, methodId);
         await this.retailDays.save(updated);
-        return Result.ok(toRetailDayView(updated, today));
+        return Result.ok(toRetailDayView(updated, today, cashMethodId, nequiMethodId));
       }
 
-      const created = RetailDay.create(this.ids.next(), today).addProduct(snapshot, dto.quantity, today);
+      const created = RetailDay.create(this.ids.next(), today).addProduct(snapshot, dto.quantity, today, methodId);
       const stored = await this.retailDays.insertIfAbsent(created);
       if (stored.id === created.id) {
-        return Result.ok(toRetailDayView(created, today));
+        return Result.ok(toRetailDayView(created, today, cashMethodId, nequiMethodId));
       }
-      const updated = stored.addProduct(snapshot, dto.quantity, today);
+      const updated = stored.addProduct(snapshot, dto.quantity, today, methodId);
       await this.retailDays.save(updated);
-      return Result.ok(toRetailDayView(updated, today));
+      return Result.ok(toRetailDayView(updated, today, cashMethodId, nequiMethodId));
     } catch (error) {
       if (error instanceof DomainError) {
         return Result.fail(error);
@@ -57,4 +63,5 @@ export class AddRetailItemUseCase {
       throw error;
     }
   }
+
 }

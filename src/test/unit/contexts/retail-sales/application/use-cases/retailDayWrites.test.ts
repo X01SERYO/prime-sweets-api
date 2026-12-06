@@ -14,6 +14,11 @@ import { RetailDayClosedError } from '@/contexts/retail-sales/domain/errors/reta
 
 const today = '2026-11-14';
 const calendar: BusinessCalendar = { today: () => today };
+const methods = {
+  listActive: async () => [],
+  findActiveById: async (id: string) => ({ id, code: id, name: id }),
+  findActiveByCode: async (code: string) => ({ id: code, code, name: code }),
+};
 
 const chocolate: RetailProductSnapshot = {
   productId: 'prod-1',
@@ -27,14 +32,6 @@ const chocolate: RetailProductSnapshot = {
 class MemoryRetailDays implements RetailDayRepository {
   rows = new Map<string, RetailDay>();
   deleted: string[] = [];
-
-  async compactBefore(current: string): Promise<void> {
-    for (const [date, day] of this.rows) {
-      if (date < current) {
-        this.rows.set(date, day.compact());
-      }
-    }
-  }
 
   async findByBusinessDate(businessDate: string): Promise<RetailDay | null> {
     return this.rows.get(businessDate) ?? null;
@@ -83,7 +80,7 @@ function snapshots(catalog: RetailProductSnapshot[]): RetailProductSnapshotProvi
 
 test('adding a product creates the day and hides the retail cost', async () => {
   const days = new MemoryRetailDays();
-  const useCase = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-1' });
+  const useCase = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-1' }, methods);
   const result = await useCase.run({ productId: 'prod-1', quantity: 3 });
 
   assert.equal(result.isSuccess, true);
@@ -95,10 +92,10 @@ test('adding a product creates the day and hides the retail cost', async () => {
 
 test('adding the same product keeps the frozen price', async () => {
   const days = new MemoryRetailDays();
-  const useCase = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-1' });
+  const useCase = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-1' }, methods);
   await useCase.run({ productId: 'prod-1', quantity: 3 });
   const changed = snapshots([{ ...chocolate, retailPrice: 9000 }]);
-  const again = new AddRetailItemUseCase(days, changed, calendar, { next: () => 'day-2' });
+  const again = new AddRetailItemUseCase(days, changed, calendar, { next: () => 'day-2' }, methods);
   const result = await again.run({ productId: 'prod-1', quantity: 2 });
 
   assert.equal(result.value?.items.length, 1);
@@ -112,7 +109,8 @@ test('a missing product and a product without retail price are rejected without 
     days,
     snapshots([{ ...chocolate, productId: 'prod-0', retailPrice: 0 }]),
     calendar,
-    { next: () => 'day-1' }
+    { next: () => 'day-1' },
+    methods
   );
 
   const missing = await useCase.run({ productId: 'missing', quantity: 1 });
@@ -126,24 +124,24 @@ test('a missing product and a product without retail price are rejected without 
 test('a reviewed today rejects new items', async () => {
   const days = new MemoryRetailDays();
   const reviewed = RetailDay.create('day-1', today)
-    .addProduct(chocolate, 1, today)
+    .addProduct(chocolate, 1, today, 'CASH')
     .review('user-1', new Date('2026-11-14T18:00:00.000Z'));
   days.rows.set(today, reviewed);
-  const useCase = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-2' });
+  const useCase = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-2' }, methods);
   const result = await useCase.run({ productId: 'prod-1', quantity: 1 });
   assert.equal(result.error instanceof RetailDayClosedError, true);
 });
 
 test('setQuantity updates totals and removing the last product deletes the day', async () => {
   const days = new MemoryRetailDays();
-  const add = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-1' });
+  const add = new AddRetailItemUseCase(days, snapshots([chocolate]), calendar, { next: () => 'day-1' }, methods);
   await add.run({ productId: 'prod-1', quantity: 2 });
 
-  const set = new SetRetailItemQuantityUseCase(days, calendar);
+  const set = new SetRetailItemQuantityUseCase(days, calendar, methods);
   const updated = await set.run({ productId: 'prod-1', quantity: 4 });
   assert.equal(updated.value?.totalAmount, 6000);
 
-  const remove = new RemoveRetailItemUseCase(days, calendar);
+  const remove = new RemoveRetailItemUseCase(days, calendar, methods);
   const emptied = await remove.run('prod-1');
   assert.equal(emptied.value?.items.length, 0);
   assert.equal(emptied.value?.totalAmount, 0);

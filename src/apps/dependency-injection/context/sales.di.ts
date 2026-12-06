@@ -18,6 +18,8 @@ import { DeleteSaleUseCase } from '@/contexts/sales/application/use-cases/delete
 import { VoidSaleUseCase } from '@/contexts/sales/application/use-cases/voidSale/voidSale.useCase';
 import { GetSaleUseCase } from '@/contexts/sales/application/use-cases/getSale/getSale.useCase';
 import { ListSalesUseCase } from '@/contexts/sales/application/use-cases/listSales/listSales.useCase';
+import { ListPaymentMethodsUseCase } from '@/contexts/sales/application/use-cases/listPaymentMethods/listPaymentMethods.useCase';
+import { TypeOrmPaymentMethodRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmPaymentMethod.repository';
 
 export function registerSalesDependencies(container: ContainerBuilder): void {
   const dataSourceRef = new Reference('shared.infrastructure.persistence.typeorm.data_source');
@@ -31,6 +33,14 @@ export function registerSalesDependencies(container: ContainerBuilder): void {
   container
     .register('sales.domain.invoice_number_allocator', TypeOrmInvoiceNumberAllocator)
     .addArgument(dataSourceRef);
+
+  container
+    .register('sales.domain.payment_method_repository', TypeOrmPaymentMethodRepository)
+    .addArgument(dataSourceRef);
+
+  container
+    .register('sales.application.list_payment_methods_use_case', ListPaymentMethodsUseCase)
+    .addArgument(new Reference('sales.domain.payment_method_repository'));
 
   container
     .register('shared.application.date_provider', ColombianBusinessDateProvider);

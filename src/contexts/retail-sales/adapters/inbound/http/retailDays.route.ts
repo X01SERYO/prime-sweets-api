@@ -6,6 +6,7 @@ import { validateRequest } from '@/apps/middlewares/validateRequest';
 import { RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
 import {
   addRetailItemSchema,
+  sellRetailSetSchema,
   getRetailDaySchema,
   getTodayRetailDaySchema,
   listRetailDaysSchema,
@@ -39,6 +40,11 @@ export function createRetailDaysRouter(container: AppContainer) {
     return httpResponse(res, await useCase.run());
   });
 
+  router.post('/today/sets', validateRequest(sellRetailSetSchema), async (req: Request, res: Response) => {
+    const useCase = container.get('retail.application.sell_retail_set_use_case');
+    return httpResponse(res, await useCase.run(req.body));
+  });
+
   router.post('/today/items', validateRequest(addRetailItemSchema), async (req: Request, res: Response) => {
     const useCase = container.get('retail.application.add_retail_item_use_case');
     return httpResponse(res, await useCase.run(req.body), 201);
@@ -54,6 +60,7 @@ export function createRetailDaysRouter(container: AppContainer) {
         await useCase.run({
           productId: routeParam(req.params.productId),
           quantity: req.body.quantity,
+          paymentMethodId: req.body.paymentMethodId,
         })
       );
     }
@@ -64,7 +71,7 @@ export function createRetailDaysRouter(container: AppContainer) {
     validateRequest(removeRetailItemSchema),
     async (req: Request, res: Response) => {
       const useCase = container.get('retail.application.remove_retail_item_use_case');
-      return httpResponse(res, await useCase.run(routeParam(req.params.productId)));
+      return httpResponse(res, await useCase.run(routeParam(req.params.productId), typeof req.query.paymentMethodId === 'string' ? req.query.paymentMethodId : undefined));
     }
   );
 

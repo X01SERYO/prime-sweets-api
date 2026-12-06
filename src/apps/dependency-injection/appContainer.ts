@@ -27,6 +27,7 @@ import { AssignSaleCustomerUseCase } from '@/contexts/sales/application/use-case
 import { CreateSaleUseCase } from '@/contexts/sales/application/use-cases/createSale/createSale.useCase';
 import { GetSaleUseCase } from '@/contexts/sales/application/use-cases/getSale/getSale.useCase';
 import { ListSalesUseCase } from '@/contexts/sales/application/use-cases/listSales/listSales.useCase';
+import { ListPaymentMethodsUseCase } from '@/contexts/sales/application/use-cases/listPaymentMethods/listPaymentMethods.useCase';
 import { RemoveSaleItemUseCase } from '@/contexts/sales/application/use-cases/removeSaleItem/removeSaleItem.useCase';
 import { UpdateSaleItemNameUseCase } from '@/contexts/sales/application/use-cases/updateSaleItemName/updateSaleItemName.useCase';
 import { UpdateSaleItemQuantityUseCase } from '@/contexts/sales/application/use-cases/updateSaleItemQuantity/updateSaleItemQuantity.useCase';
@@ -37,6 +38,7 @@ import { GetTodayRetailDayUseCase } from '@/contexts/retail-sales/application/us
 import { AddRetailItemUseCase } from '@/contexts/retail-sales/application/use-cases/addRetailItem/addRetailItem.useCase';
 import { ListRetailDaysUseCase } from '@/contexts/retail-sales/application/use-cases/listRetailDays/listRetailDays.useCase';
 import { ReviewRetailDaysUseCase } from '@/contexts/retail-sales/application/use-cases/reviewRetailDays/reviewRetailDays.useCase';
+import { SellRetailSetUseCase } from '@/contexts/retail-sales/application/use-cases/sellRetailSet/sellRetailSet.useCase';
 import { RemoveRetailItemUseCase } from '@/contexts/retail-sales/application/use-cases/removeRetailItem/removeRetailItem.useCase';
 import { SetRetailItemQuantityUseCase } from '@/contexts/retail-sales/application/use-cases/setRetailItemQuantity/setRetailItemQuantity.useCase';
 import { CreatePurchaseOrderUseCase } from '@/contexts/purchasing/application/use-cases/createPurchaseOrder/createPurchaseOrder.useCase';
@@ -70,6 +72,7 @@ export interface AppContainer {
   get(id: 'customers.application.update_customer_use_case'): UpdateCustomerUseCase;
   get(id: 'sales.application.create_sale_use_case'): CreateSaleUseCase;
   get(id: 'sales.application.list_sales_use_case'): ListSalesUseCase;
+  get(id: 'sales.application.list_payment_methods_use_case'): ListPaymentMethodsUseCase;
   get(id: 'sales.application.get_sale_use_case'): GetSaleUseCase;
   get(id: 'sales.application.add_sale_item_use_case'): AddSaleItemUseCase;
   get(id: 'sales.application.update_sale_item_quantity_use_case'): UpdateSaleItemQuantityUseCase;
@@ -88,6 +91,7 @@ export interface AppContainer {
   get(id: 'retail.application.remove_retail_item_use_case'): RemoveRetailItemUseCase;
   get(id: 'retail.application.list_retail_days_use_case'): ListRetailDaysUseCase;
   get(id: 'retail.application.review_retail_days_use_case'): ReviewRetailDaysUseCase;
+  get(id: 'retail.application.sell_retail_set_use_case'): SellRetailSetUseCase;
   get(id: 'purchasing.application.list_suppliers_use_case'): ListSuppliersUseCase;
   get(id: 'purchasing.application.create_supplier_use_case'): CreateSupplierUseCase;
   get(id: 'purchasing.application.rename_supplier_use_case'): RenameSupplierUseCase;

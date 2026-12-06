@@ -13,10 +13,22 @@ export const getRetailDaySchema: RequestValidationSchema = {
   }),
 };
 
+export const sellRetailSetSchema: RequestValidationSchema = {
+  body: z.object({
+    paymentMethodId: z.uuid({ error: 'paymentMethodId is required' }),
+    printInvoice: z.boolean(),
+    items: z.array(z.object({
+      productId: z.string().trim().min(1),
+      quantity: retailQuantity,
+    })).min(1),
+  }),
+};
+
 export const addRetailItemSchema: RequestValidationSchema = {
   body: z.object({
     productId: z.string().trim().min(1, 'productId is required'),
     quantity: retailQuantity,
+    paymentMethodId: z.uuid().optional(),
   }),
 };
 
@@ -26,12 +38,16 @@ export const setRetailItemQuantitySchema: RequestValidationSchema = {
   }),
   body: z.object({
     quantity: retailQuantity,
+    paymentMethodId: z.uuid().optional(),
   }),
 };
 
 export const removeRetailItemSchema: RequestValidationSchema = {
   params: z.object({
     productId: z.string().trim().min(1, 'productId is required'),
+  }),
+  query: z.object({
+    paymentMethodId: z.uuid().optional(),
   }),
 };
 

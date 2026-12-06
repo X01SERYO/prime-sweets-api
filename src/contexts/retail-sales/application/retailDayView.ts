@@ -10,6 +10,7 @@ export type RetailDayItemView = {
   totalPrice: number;
   profit: number;
   hasCost: boolean;
+  paymentMethodId: string;
 };
 
 export type RetailDayView = {
@@ -21,10 +22,12 @@ export type RetailDayView = {
   reviewedByName: string | null;
   totalAmount: number;
   totalProfit: number;
+  cashAmount: number;
+  nequiAmount: number;
   items: RetailDayItemView[];
 };
 
-export function toRetailDayView(day: RetailDay, today: string): RetailDayView {
+export function toRetailDayView(day: RetailDay, today: string, cashMethodId: string, nequiMethodId: string): RetailDayView {
   const primitives = day.toPrimitives();
   return {
     id: primitives.id,
@@ -35,6 +38,8 @@ export function toRetailDayView(day: RetailDay, today: string): RetailDayView {
     reviewedByName: null,
     totalAmount: primitives.totalAmount,
     totalProfit: primitives.totalProfit,
+    cashAmount: day.cashAmount(cashMethodId),
+    nequiAmount: day.nequiAmount(nequiMethodId),
     items: primitives.items.map((item) => ({
       productId: item.productId,
       productCode: item.productCode,
@@ -45,6 +50,7 @@ export function toRetailDayView(day: RetailDay, today: string): RetailDayView {
       totalPrice: item.totalPrice,
       profit: item.profit,
       hasCost: item.hasCost,
+      paymentMethodId: item.paymentMethodId,
     })),
   };
 }

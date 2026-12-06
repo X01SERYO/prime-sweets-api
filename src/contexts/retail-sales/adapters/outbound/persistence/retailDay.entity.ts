@@ -1,6 +1,12 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, Unique, UpdateDateColumn } from 'typeorm';
 import { RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
 
+export type StoredRetailPayment = {
+  paymentMethodId: string;
+  quantity: number;
+  amount: number;
+};
+
 export type StoredRetailItem = {
   productId: string;
   productCode: string;
@@ -8,7 +14,9 @@ export type StoredRetailItem = {
   productName: string;
   retailPrice: number;
   retailCost: number | null;
-  quantity: number;
+  payments?: StoredRetailPayment[];
+  quantity?: number;
+  paymentMethodId?: string;
 };
 
 @Entity('retail_days')

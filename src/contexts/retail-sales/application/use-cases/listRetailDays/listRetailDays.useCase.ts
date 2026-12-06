@@ -1,14 +1,17 @@
 import { Result } from '@/shared/application/result/result';
-import { BusinessCalendar } from '@/shared/application/ports/businessCalendar';
 import { RetailDayRepository } from '@/contexts/retail-sales/application/ports/outbound/retailDay.repository';
 import { RetailReviewerQuery } from '@/contexts/retail-sales/application/ports/outbound/retailReviewerQuery.port';
-import { RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
+import { methodIdFor } from '@/contexts/retail-sales/application/retailPaymentMethod';
+import { RetailDayStatus, RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
+import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
 
 export type RetailDaySummary = {
   businessDate: string;
   status: RetailDayStatus;
   totalAmount: number;
   totalProfit: number;
+  cashAmount: number;
+  nequiAmount: number;
   reviewedAt: string | null;
   reviewedByName: string | null;
 };
@@ -23,15 +26,15 @@ export class ListRetailDaysUseCase {
   constructor(
     private readonly retailDays: RetailDayRepository,
     private readonly reviewers: RetailReviewerQuery,
-    private readonly calendar: BusinessCalendar
+    private readonly methods: PaymentMethodRepository
   ) {}
 
   async run(dto: ListRetailDaysDto): Promise<Result<{ items: RetailDaySummary[]; total: number; page: number; pageSize: number }>> {
     const page = dto.page ?? 1;
     const pageSize = dto.pageSize ?? 10;
-    const today = this.calendar.today();
-    await this.retailDays.compactBefore(today);
     const listed = await this.retailDays.listByStatus(dto.status, page, pageSize);
+    const cashMethodId = await methodIdFor(this.methods, RetailPaymentSplit.Cash);
+    const nequiMethodId = await methodIdFor(this.methods, RetailPaymentSplit.Nequi);
     const names = await this.reviewers.findNames(
       listed.items.map((day) => day.reviewedBy).filter((id): id is string => id !== null)
     );
@@ -41,6 +44,8 @@ export class ListRetailDaysUseCase {
         status: day.status,
         totalAmount: day.totalAmount,
         totalProfit: day.totalProfit,
+        cashAmount: day.cashAmount(cashMethodId),
+        nequiAmount: day.nequiAmount(nequiMethodId),
         reviewedAt: day.reviewedAt?.toISOString() ?? null,
         reviewedByName: day.reviewedBy ? names.get(day.reviewedBy) ?? null : null,
       })),

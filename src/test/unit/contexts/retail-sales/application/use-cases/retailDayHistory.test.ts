@@ -12,8 +12,8 @@ const chocolate = {
   productCode: 'A12',
   brandName: 'Jet',
   productName: 'Chocolatina',
-  retailPrice: 1500,
-  retailCost: 1000,
+  unitPrice: 1500,
+  unitCost: 1000,
 };
 
 class MemoryRetailDays implements RetailDayRepository {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RetailDay, RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
-import { RetailDayItem, type RetailProductSnapshot } from '@/contexts/retail-sales/domain/entities/retailDayItem';
+import { CounterSaleType, RetailDayItem, type RetailProductSnapshot } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 import { InvalidRetailQuantityError } from '@/contexts/retail-sales/domain/errors/invalidRetailQuantity.error';
 import { ProductWithoutRetailPriceError } from '@/contexts/retail-sales/domain/errors/productWithoutRetailPrice.error';
 import { RetailDayAlreadyReviewedError } from '@/contexts/retail-sales/domain/errors/retailDayAlreadyReviewed.error';
@@ -16,8 +16,8 @@ const chocolate: RetailProductSnapshot = {
   productCode: 'A12',
   brandName: 'Jet',
   productName: 'Chocolatina',
-  retailPrice: 1500,
-  retailCost: 1000,
+  unitPrice: 1500,
+  unitCost: 1000,
 };
 
 const peanuts: RetailProductSnapshot = {
@@ -25,8 +25,8 @@ const peanuts: RetailProductSnapshot = {
   productCode: 'B07',
   brandName: 'Jumbo',
   productName: 'Maní',
-  retailPrice: 2000,
-  retailCost: null,
+  unitPrice: 2000,
+  unitCost: null,
 };
 
 test('RetailDay starts empty and unreviewed', () => {
@@ -42,7 +42,7 @@ test('adding a product snapshots price and computes totals', () => {
   const day = RetailDay.create('day-1', today).addProduct(chocolate, 3, today, cash);
   const item = day.items[0];
   assert.equal(item.quantity, 3);
-  assert.equal(item.retailPrice, 1500);
+  assert.equal(item.unitPrice, 1500);
   assert.equal(item.totalPrice, 4500);
   assert.equal(item.profit, 1500);
   assert.equal(day.totalAmount, 4500);
@@ -70,10 +70,10 @@ test('changing quantity keeps the product in place', () => {
 test('adding the same product increases quantity at the frozen price', () => {
   const day = RetailDay.create('day-1', today)
     .addProduct(chocolate, 3, today, cash)
-    .addProduct({ ...chocolate, retailPrice: 9999, retailCost: 1 }, 2, today, cash);
+    .addProduct({ ...chocolate, unitPrice: 9999, unitCost: 1 }, 2, today, cash);
   assert.equal(day.items.length, 1);
   assert.equal(day.items[0].quantity, 5);
-  assert.equal(day.items[0].retailPrice, 1500);
+  assert.equal(day.items[0].unitPrice, 1500);
   assert.equal(day.totalAmount, 7500);
   assert.equal(day.totalProfit, 2500);
 });
@@ -121,7 +121,7 @@ test('a missing row cannot be changed or removed', () => {
 test('a product without a retail price or with price 0 is rejected', () => {
   const day = RetailDay.create('day-1', today);
   assert.throws(
-    () => day.addProduct({ ...peanuts, retailPrice: 0 }, 1, today, cash),
+    () => day.addProduct({ ...peanuts, unitPrice: 0 }, 1, today, cash),
     ProductWithoutRetailPriceError
   );
 });
@@ -176,10 +176,62 @@ test('a rehydrated past day keeps persisted totals with no items', () => {
 
 test('line money is rounded to 2 decimals before summing', () => {
   const item = RetailDayItem.fromSnapshot(
-    { ...chocolate, retailPrice: 10.005, retailCost: 3.333 },
+    { ...chocolate, unitPrice: 10.005, unitCost: 3.333 },
     1,
     cash
   );
   assert.equal(item.totalPrice, 10.01);
   assert.equal(item.profit, 6.67);
+});
+
+test('RetailDay keeps retail and wholesale lines of the same product apart', () => {
+  const wholesaleChocolate = { ...chocolate, unitPrice: 1200, unitCost: 1000 };
+  const day = RetailDay.create('day-1', today)
+    .addProduct(chocolate, 2, today, cash)
+    .addProduct(wholesaleChocolate, 10, today, cash, CounterSaleType.Wholesale)
+    .addProduct(wholesaleChocolate, 5, today, 'nequi', CounterSaleType.Wholesale);
+
+  assert.equal(day.itemsOf(CounterSaleType.Retail).length, 1);
+  assert.equal(day.itemsOf(CounterSaleType.Wholesale).length, 2);
+
+  const next = day.setQuantity('prod-1', 4, today, cash, CounterSaleType.Wholesale);
+  assert.equal(next.itemsOf(CounterSaleType.Retail)[0].quantity, 2);
+  assert.equal(next.itemsOf(CounterSaleType.Wholesale)[0].quantity, 4);
+
+  const { day: removed } = next.removeItem('prod-1', today, undefined, CounterSaleType.Wholesale);
+  assert.equal(removed.itemsOf(CounterSaleType.Wholesale).length, 0);
+  assert.equal(removed.itemsOf(CounterSaleType.Retail).length, 1);
+});
+
+test('RetailDay totals by group and by payment method', () => {
+  const wholesaleChocolate = { ...chocolate, unitPrice: 1200, unitCost: 1000 };
+  const totals = RetailDay.create('day-1', today)
+    .addProduct(chocolate, 2, today, cash)
+    .addProduct(wholesaleChocolate, 10, today, cash, CounterSaleType.Wholesale)
+    .addProduct(wholesaleChocolate, 5, today, 'nequi', CounterSaleType.Wholesale)
+    .totals();
+
+  assert.deepEqual(totals.retail, { byMethod: { cash: 3000 }, total: 3000, profit: 1000 });
+  assert.deepEqual(totals.wholesale, { byMethod: { cash: 12000, nequi: 6000 }, total: 18000, profit: 3000 });
+  assert.deepEqual(totals.byMethod, { cash: 15000, nequi: 6000 });
+  assert.equal(totals.total, 21000);
+  assert.equal(totals.profit, 4000);
+});
+
+test('RetailDay without stored lines reports its stored totals as retail', () => {
+  const day = RetailDay.rehydrate({
+    id: 'day-1',
+    businessDate: '2026-11-01',
+    status: RetailDayStatus.Reviewed,
+    items: [],
+    totalAmount: 5000,
+    totalProfit: 1200,
+    reviewedAt: null,
+    reviewedBy: null,
+  });
+  const totals = day.totals();
+  assert.equal(totals.retail.total, 5000);
+  assert.equal(totals.wholesale.total, 0);
+  assert.equal(totals.total, 5000);
+  assert.equal(totals.profit, 1200);
 });

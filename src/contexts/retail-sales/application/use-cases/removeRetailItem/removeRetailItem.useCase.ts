@@ -6,6 +6,7 @@ import { RetailDayView, toRetailDayView } from '@/contexts/retail-sales/applicat
 import { methodIdFor } from '@/contexts/retail-sales/application/retailPaymentMethod';
 import { RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
 import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
+import { CounterSaleType } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 import { RetailDayNotFoundError } from '@/contexts/retail-sales/domain/errors/retailDayNotFound.error';
 
 export class RemoveRetailItemUseCase {
@@ -15,14 +16,18 @@ export class RemoveRetailItemUseCase {
     private readonly methods: PaymentMethodRepository
   ) {}
 
-  async run(productId: string, paymentMethodId?: string): Promise<Result<RetailDayView>> {
+  async run(
+    productId: string,
+    paymentMethodId?: string,
+    saleType: CounterSaleType = CounterSaleType.Retail
+  ): Promise<Result<RetailDayView>> {
     try {
       const today = this.calendar.today();
       const day = await this.retailDays.findByBusinessDate(today);
       if (!day) {
         return Result.fail(new RetailDayNotFoundError(today));
       }
-      const { day: updated, becameEmpty } = day.removeItem(productId, today, paymentMethodId);
+      const { day: updated, becameEmpty } = day.removeItem(productId, today, paymentMethodId, saleType);
       if (becameEmpty) {
         await this.retailDays.delete(updated.id);
       } else {

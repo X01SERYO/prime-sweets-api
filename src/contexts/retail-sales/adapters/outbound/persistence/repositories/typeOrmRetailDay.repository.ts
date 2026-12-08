@@ -18,7 +18,7 @@ export class TypeOrmRetailDayRepository implements RetailDayRepository {
   async insertIfAbsent(day: RetailDay): Promise<RetailDay> {
     const entity = RetailDayMapper.toEntity(day);
     await this.dataSource.query(
-      `INSERT INTO "retail_days" (
+      `INSERT INTO "counter_days" (
          "id", "business_date", "status", "total_amount", "total_profit",
          "open_items", "reviewed_at", "reviewed_by", "created_at", "updated_at"
        ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, now(), now())

@@ -1,13 +1,19 @@
 import { InvalidRetailQuantityError } from '@/contexts/retail-sales/domain/errors/invalidRetailQuantity.error';
 import { ProductWithoutRetailPriceError } from '@/contexts/retail-sales/domain/errors/productWithoutRetailPrice.error';
 
+export enum CounterSaleType {
+  Retail = 'RETAIL',
+  Wholesale = 'WHOLESALE',
+}
+
 export type RetailDayItemPrimitives = {
   productId: string;
   productCode: string;
   brandName: string;
   productName: string;
-  retailPrice: number;
-  retailCost: number | null;
+  saleType: CounterSaleType;
+  unitPrice: number;
+  unitCost: number | null;
   quantity: number;
   totalPrice: number;
   profit: number;
@@ -20,8 +26,8 @@ export type RetailProductSnapshot = {
   productCode: string;
   brandName: string;
   productName: string;
-  retailPrice: number;
-  retailCost: number | null;
+  unitPrice: number;
+  unitCost: number | null;
 };
 
 function roundMoney(value: number): number {
@@ -38,8 +44,9 @@ export class RetailDayItem {
     readonly productCode: string,
     readonly brandName: string,
     readonly productName: string,
-    readonly retailPrice: number,
-    readonly retailCost: number | null,
+    readonly saleType: CounterSaleType,
+    readonly unitPrice: number,
+    readonly unitCost: number | null,
     private readonly _quantity: number,
     readonly paymentMethodId: string
   ) {}
@@ -49,22 +56,35 @@ export class RetailDayItem {
   }
 
   get hasCost(): boolean {
-    return this.retailCost !== null && this.retailCost > 0;
+    return this.unitCost !== null && this.unitCost > 0;
   }
 
   get totalPrice(): number {
-    return roundMoney(this.retailPrice * this._quantity);
+    return roundMoney(this.unitPrice * this._quantity);
   }
 
   get profit(): number {
-    if (!this.hasCost || this.retailCost === null) {
+    if (!this.hasCost || this.unitCost === null) {
       return 0;
     }
-    return roundMoney((this.retailPrice - this.retailCost) * this._quantity);
+    return roundMoney((this.unitPrice - this.unitCost) * this._quantity);
   }
 
-  static fromSnapshot(snapshot: RetailProductSnapshot, quantity: number, paymentMethodId: string): RetailDayItem {
-    if (!(snapshot.retailPrice > 0)) {
+  matches(productId: string, saleType: CounterSaleType, paymentMethodId?: string): boolean {
+    return (
+      this.productId === productId &&
+      this.saleType === saleType &&
+      (paymentMethodId === undefined || this.paymentMethodId === paymentMethodId)
+    );
+  }
+
+  static fromSnapshot(
+    snapshot: RetailProductSnapshot,
+    quantity: number,
+    paymentMethodId: string,
+    saleType: CounterSaleType = CounterSaleType.Retail
+  ): RetailDayItem {
+    if (!(snapshot.unitPrice > 0)) {
       throw new ProductWithoutRetailPriceError(snapshot.productId);
     }
     assertRetailQuantity(quantity);
@@ -73,8 +93,9 @@ export class RetailDayItem {
       snapshot.productCode,
       snapshot.brandName,
       snapshot.productName,
-      snapshot.retailPrice,
-      snapshot.retailCost,
+      saleType,
+      snapshot.unitPrice,
+      snapshot.unitCost,
       quantity,
       paymentMethodId
     );
@@ -92,8 +113,9 @@ export class RetailDayItem {
       this.productCode,
       this.brandName,
       this.productName,
-      this.retailPrice,
-      this.retailCost,
+      this.saleType,
+      this.unitPrice,
+      this.unitCost,
       quantity,
       this.paymentMethodId
     );
@@ -105,8 +127,9 @@ export class RetailDayItem {
       productCode: this.productCode,
       brandName: this.brandName,
       productName: this.productName,
-      retailPrice: this.retailPrice,
-      retailCost: this.retailCost,
+      saleType: this.saleType,
+      unitPrice: this.unitPrice,
+      unitCost: this.unitCost,
       quantity: this._quantity,
       totalPrice: this.totalPrice,
       profit: this.profit,

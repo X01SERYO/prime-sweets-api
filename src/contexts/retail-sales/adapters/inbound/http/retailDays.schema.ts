@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { RequestValidationSchema } from '@/apps/middlewares/validateRequest';
 import { RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
+import { CounterSaleType } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 
 const retailQuantity = z.number().int().min(1, 'quantity must be an integer of at least 1');
+const saleType = z.enum(CounterSaleType).optional();
 const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD');
 
 export const getTodayRetailDaySchema: RequestValidationSchema = {};
@@ -17,6 +19,7 @@ export const sellRetailSetSchema: RequestValidationSchema = {
   body: z.object({
     paymentMethodId: z.uuid({ error: 'paymentMethodId is required' }),
     printInvoice: z.boolean(),
+    saleType,
     items: z.array(z.object({
       productId: z.string().trim().min(1),
       quantity: retailQuantity,
@@ -29,6 +32,7 @@ export const addRetailItemSchema: RequestValidationSchema = {
     productId: z.string().trim().min(1, 'productId is required'),
     quantity: retailQuantity,
     paymentMethodId: z.uuid().optional(),
+    saleType,
   }),
 };
 
@@ -39,6 +43,7 @@ export const setRetailItemQuantitySchema: RequestValidationSchema = {
   body: z.object({
     quantity: retailQuantity,
     paymentMethodId: z.uuid().optional(),
+    saleType,
   }),
 };
 
@@ -48,6 +53,7 @@ export const removeRetailItemSchema: RequestValidationSchema = {
   }),
   query: z.object({
     paymentMethodId: z.uuid().optional(),
+    saleType,
   }),
 };
 

@@ -12,16 +12,19 @@ export type StoredRetailItem = {
   productCode: string;
   brandName: string;
   productName: string;
-  retailPrice: number;
-  retailCost: number | null;
-  payments?: StoredRetailPayment[];
-  quantity?: number;
-  paymentMethodId?: string;
+  unitPrice: number;
+  unitCost: number | null;
+  payments: StoredRetailPayment[];
 };
 
-@Entity('retail_days')
+export type StoredCounterItems = {
+  retail: StoredRetailItem[];
+  wholesale: StoredRetailItem[];
+};
+
+@Entity('counter_days')
 @Unique(['businessDate'])
-@Index('IDX_retail_days_status_business_date', ['status', 'businessDate'])
+@Index('IDX_counter_days_status_business_date', ['status', 'businessDate'])
 export class RetailDayEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;
@@ -39,7 +42,7 @@ export class RetailDayEntity {
   totalProfit!: string;
 
   @Column({ type: 'jsonb', name: 'open_items', nullable: true })
-  openItems!: StoredRetailItem[] | null;
+  openItems!: StoredCounterItems | null;
 
   @Column({ type: 'timestamptz', name: 'reviewed_at', nullable: true })
   reviewedAt!: Date | null;

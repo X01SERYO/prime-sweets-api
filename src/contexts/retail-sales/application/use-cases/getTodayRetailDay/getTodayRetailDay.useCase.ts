@@ -2,7 +2,7 @@ import { Result } from '@/shared/application/result/result';
 import { BusinessCalendar } from '@/shared/application/ports/businessCalendar';
 import { RetailDayRepository } from '@/contexts/retail-sales/application/ports/outbound/retailDay.repository';
 import { RetailReviewerQuery } from '@/contexts/retail-sales/application/ports/outbound/retailReviewerQuery.port';
-import { RetailDayView, toRetailDayView } from '@/contexts/retail-sales/application/retailDayView';
+import { emptyCounterDayTotals, RetailDayView, toRetailDayView } from '@/contexts/retail-sales/application/retailDayView';
 import { methodIdFor } from '@/contexts/retail-sales/application/retailPaymentMethod';
 import { RetailDayStatus, RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
 import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
@@ -30,6 +30,7 @@ export class GetTodayRetailDayUseCase {
         totalProfit: 0,
         cashAmount: 0,
         nequiAmount: 0,
+        totals: emptyCounterDayTotals(),
         items: [],
       });
     }

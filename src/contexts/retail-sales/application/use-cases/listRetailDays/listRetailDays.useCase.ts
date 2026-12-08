@@ -2,7 +2,7 @@ import { Result } from '@/shared/application/result/result';
 import { RetailDayRepository } from '@/contexts/retail-sales/application/ports/outbound/retailDay.repository';
 import { RetailReviewerQuery } from '@/contexts/retail-sales/application/ports/outbound/retailReviewerQuery.port';
 import { methodIdFor } from '@/contexts/retail-sales/application/retailPaymentMethod';
-import { RetailDayStatus, RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
+import { CounterDayTotals, RetailDayStatus, RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
 import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
 
 export type RetailDaySummary = {
@@ -12,6 +12,7 @@ export type RetailDaySummary = {
   totalProfit: number;
   cashAmount: number;
   nequiAmount: number;
+  totals: CounterDayTotals;
   reviewedAt: string | null;
   reviewedByName: string | null;
 };
@@ -46,6 +47,7 @@ export class ListRetailDaysUseCase {
         totalProfit: day.totalProfit,
         cashAmount: day.cashAmount(cashMethodId),
         nequiAmount: day.nequiAmount(nequiMethodId),
+        totals: day.totals(),
         reviewedAt: day.reviewedAt?.toISOString() ?? null,
         reviewedByName: day.reviewedBy ? names.get(day.reviewedBy) ?? null : null,
       })),

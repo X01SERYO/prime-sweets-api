@@ -6,12 +6,14 @@ import { RetailDayView, toRetailDayView } from '@/contexts/retail-sales/applicat
 import { methodIdFor, resolvePaymentMethodId } from '@/contexts/retail-sales/application/retailPaymentMethod';
 import { RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
 import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
+import { CounterSaleType } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 import { RetailDayNotFoundError } from '@/contexts/retail-sales/domain/errors/retailDayNotFound.error';
 
 export type SetRetailItemQuantityDto = {
   productId: string;
   quantity: number;
   paymentMethodId?: string;
+  saleType?: CounterSaleType;
 };
 
 export class SetRetailItemQuantityUseCase {
@@ -29,7 +31,7 @@ export class SetRetailItemQuantityUseCase {
         return Result.fail(new RetailDayNotFoundError(today));
       }
       const methodId = await resolvePaymentMethodId(this.methods, dto.paymentMethodId, RetailPaymentSplit.Cash);
-      const updated = day.setQuantity(dto.productId, dto.quantity, today, methodId);
+      const updated = day.setQuantity(dto.productId, dto.quantity, today, methodId, dto.saleType ?? CounterSaleType.Retail);
       await this.retailDays.save(updated);
       return Result.ok(toRetailDayView(
         updated,

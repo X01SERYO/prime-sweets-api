@@ -8,12 +8,14 @@ import { RetailDayView, toRetailDayView } from '@/contexts/retail-sales/applicat
 import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
 import { RetailDay, RetailPaymentSplit } from '@/contexts/retail-sales/domain/entities/retailDay';
 import { methodIdFor, resolvePaymentMethodId } from '@/contexts/retail-sales/application/retailPaymentMethod';
+import { CounterSaleType } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 import { ProductNotFoundForRetailError } from '@/contexts/retail-sales/domain/errors/productNotFoundForRetail.error';
 
 export type AddRetailItemDto = {
   productId: string;
   quantity: number;
   paymentMethodId?: string;
+  saleType?: CounterSaleType;
 };
 
 export class AddRetailItemUseCase {
@@ -33,7 +35,8 @@ export class AddRetailItemUseCase {
 
     try {
       const today = this.calendar.today();
-      const snapshot = await this.snapshots.getSnapshot(productId);
+      const saleType = dto.saleType ?? CounterSaleType.Retail;
+      const snapshot = await this.snapshots.getSnapshot(productId, saleType);
       if (!snapshot) {
         return Result.fail(new ProductNotFoundForRetailError(productId));
       }
@@ -43,17 +46,17 @@ export class AddRetailItemUseCase {
       const nequiMethodId = await methodIdFor(this.methods, RetailPaymentSplit.Nequi);
       const existing = await this.retailDays.findByBusinessDate(today);
       if (existing) {
-        const updated = existing.addProduct(snapshot, dto.quantity, today, methodId);
+        const updated = existing.addProduct(snapshot, dto.quantity, today, methodId, saleType);
         await this.retailDays.save(updated);
         return Result.ok(toRetailDayView(updated, today, cashMethodId, nequiMethodId));
       }
 
-      const created = RetailDay.create(this.ids.next(), today).addProduct(snapshot, dto.quantity, today, methodId);
+      const created = RetailDay.create(this.ids.next(), today).addProduct(snapshot, dto.quantity, today, methodId, saleType);
       const stored = await this.retailDays.insertIfAbsent(created);
       if (stored.id === created.id) {
         return Result.ok(toRetailDayView(created, today, cashMethodId, nequiMethodId));
       }
-      const updated = stored.addProduct(snapshot, dto.quantity, today, methodId);
+      const updated = stored.addProduct(snapshot, dto.quantity, today, methodId, saleType);
       await this.retailDays.save(updated);
       return Result.ok(toRetailDayView(updated, today, cashMethodId, nequiMethodId));
     } catch (error) {

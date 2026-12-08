@@ -4,6 +4,7 @@ import { httpResponse } from '@/apps/controllers/httpResponse';
 import { routeParam } from '@/apps/http/bearerToken';
 import { validateRequest } from '@/apps/middlewares/validateRequest';
 import { RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
+import { CounterSaleType } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 import {
   addRetailItemSchema,
   sellRetailSetSchema,
@@ -61,6 +62,7 @@ export function createRetailDaysRouter(container: AppContainer) {
           productId: routeParam(req.params.productId),
           quantity: req.body.quantity,
           paymentMethodId: req.body.paymentMethodId,
+          saleType: req.body.saleType,
         })
       );
     }
@@ -71,7 +73,14 @@ export function createRetailDaysRouter(container: AppContainer) {
     validateRequest(removeRetailItemSchema),
     async (req: Request, res: Response) => {
       const useCase = container.get('retail.application.remove_retail_item_use_case');
-      return httpResponse(res, await useCase.run(routeParam(req.params.productId), typeof req.query.paymentMethodId === 'string' ? req.query.paymentMethodId : undefined));
+      return httpResponse(
+        res,
+        await useCase.run(
+          routeParam(req.params.productId),
+          typeof req.query.paymentMethodId === 'string' ? req.query.paymentMethodId : undefined,
+          req.query.saleType as CounterSaleType | undefined
+        )
+      );
     }
   );
 

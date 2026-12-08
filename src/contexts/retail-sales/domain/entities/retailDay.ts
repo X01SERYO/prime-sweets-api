@@ -1,4 +1,4 @@
-import { RetailDayItem, RetailProductSnapshot } from './retailDayItem';
+import { CounterSaleType, RetailDayItem, RetailProductSnapshot } from './retailDayItem';
 import { RetailDayAlreadyReviewedError } from '@/contexts/retail-sales/domain/errors/retailDayAlreadyReviewed.error';
 import { RetailDayClosedError } from '@/contexts/retail-sales/domain/errors/retailDayClosed.error';
 import { RetailItemNotFoundError } from '@/contexts/retail-sales/domain/errors/retailItemNotFound.error';
@@ -22,6 +22,17 @@ export type RetailDayPrimitives = {
   items: ReturnType<RetailDayItem['toPrimitives']>[];
   reviewedAt: string | null;
   reviewedBy: string | null;
+};
+
+export type CounterGroupTotals = {
+  byMethod: Record<string, number>;
+  total: number;
+  profit: number;
+};
+
+export type CounterDayTotals = CounterGroupTotals & {
+  retail: CounterGroupTotals;
+  wholesale: CounterGroupTotals;
 };
 
 type RetailDayState = {
@@ -107,22 +118,48 @@ export class RetailDay {
     });
   }
 
-  addProduct(snapshot: RetailProductSnapshot, quantity: number, today: string, paymentMethodId: string): RetailDay {
+  itemsOf(saleType: CounterSaleType): RetailDayItem[] {
+    return this.state.items.filter((item) => item.saleType === saleType);
+  }
+
+  totals(): CounterDayTotals {
+    if (this.state.items.length === 0) {
+      const stored = { byMethod: {}, total: this.state.totalAmount, profit: this.state.totalProfit };
+      return { ...stored, retail: stored, wholesale: emptyGroupTotals() };
+    }
+    return {
+      ...groupTotals(this.state.items),
+      retail: groupTotals(this.itemsOf(CounterSaleType.Retail)),
+      wholesale: groupTotals(this.itemsOf(CounterSaleType.Wholesale)),
+    };
+  }
+
+  addProduct(
+    snapshot: RetailProductSnapshot,
+    quantity: number,
+    today: string,
+    paymentMethodId: string,
+    saleType: CounterSaleType = CounterSaleType.Retail
+  ): RetailDay {
     this.assertEditable(today);
-    const existing = this.state.items.find((item) => item.productId === snapshot.productId && item.paymentMethodId === paymentMethodId);
+    const matches = (item: RetailDayItem) => item.matches(snapshot.productId, saleType, paymentMethodId);
+    const existing = this.state.items.find(matches);
     const updated = existing
       ? existing.withAddedQuantity(quantity)
-      : RetailDayItem.fromSnapshot(snapshot, quantity, paymentMethodId);
-    const items = [
-      ...this.state.items.filter((item) => item.productId !== snapshot.productId || item.paymentMethodId !== paymentMethodId),
-      updated
-    ];
+      : RetailDayItem.fromSnapshot(snapshot, quantity, paymentMethodId, saleType);
+    const items = [...this.state.items.filter((item) => !matches(item)), updated];
     return this.withItems(items);
   }
 
-  setQuantity(productId: string, quantity: number, today: string, paymentMethodId: string): RetailDay {
+  setQuantity(
+    productId: string,
+    quantity: number,
+    today: string,
+    paymentMethodId: string,
+    saleType: CounterSaleType = CounterSaleType.Retail
+  ): RetailDay {
     this.assertEditable(today);
-    const matches = (item: RetailDayItem) => item.productId === productId && item.paymentMethodId === paymentMethodId;
+    const matches = (item: RetailDayItem) => item.matches(productId, saleType, paymentMethodId);
     if (!this.state.items.some(matches)) {
       throw new RetailItemNotFoundError(productId);
     }
@@ -130,10 +167,14 @@ export class RetailDay {
     return this.withItems(items);
   }
 
-  removeItem(productId: string, today: string, paymentMethodId?: string): { day: RetailDay; becameEmpty: boolean } {
+  removeItem(
+    productId: string,
+    today: string,
+    paymentMethodId?: string,
+    saleType: CounterSaleType = CounterSaleType.Retail
+  ): { day: RetailDay; becameEmpty: boolean } {
     this.assertEditable(today);
-    const matches = (item: RetailDayItem) =>
-      item.productId === productId && (paymentMethodId === undefined || item.paymentMethodId === paymentMethodId);
+    const matches = (item: RetailDayItem) => item.matches(productId, saleType, paymentMethodId);
     if (!this.state.items.some(matches)) {
       throw new RetailItemNotFoundError(productId);
     }
@@ -190,6 +231,22 @@ function amountFor(items: RetailDayItem[], methodId: string): number {
       .filter((item) => item.paymentMethodId === methodId)
       .reduce((sum, item) => sum + item.totalPrice, 0)
   );
+}
+
+function groupTotals(items: RetailDayItem[]): CounterGroupTotals {
+  const byMethod: Record<string, number> = {};
+  for (const item of items) {
+    byMethod[item.paymentMethodId] = roundMoney((byMethod[item.paymentMethodId] ?? 0) + item.totalPrice);
+  }
+  return {
+    byMethod,
+    total: roundMoney(items.reduce((sum, item) => sum + item.totalPrice, 0)),
+    profit: roundMoney(items.reduce((sum, item) => sum + item.profit, 0)),
+  };
+}
+
+function emptyGroupTotals(): CounterGroupTotals {
+  return { byMethod: {}, total: 0, profit: 0 };
 }
 
 function roundMoney(value: number): number {

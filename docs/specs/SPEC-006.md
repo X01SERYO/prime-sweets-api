@@ -12,10 +12,10 @@ The UI guide is [SPEC-007](../../../prime-sweets-ui/docs/specs/SPEC-007.md).
 
 | Area | Today | Change when this SPEC is built |
 |---|---|---|
-| `sales` status | `DRAFT`, `CONFIRMED`, `VOIDED` | Unchanged set. Add `mode`, optional payment method, close marker. |
+| `sales` status | `DRAFT`, `CONFIRMED`, `VOIDED` | Unchanged set. `sales` is Ruta only: no `mode`, no payment method, no close marker. |
 | `DELETE` sale | Not exposed | Draft only, physical. |
 | Invoice document | `voided` boolean | Also `kind` and optional payment method. Voided read must stay complete. |
-| `retail-sales` | One day, review = close | Payment method on the day when an invoice is generated. Totals grouped by method. |
+| `retail-sales` | One day, review = close | The day becomes the counter day (`counter_days`) with a retail group and a wholesale group. Payment method on each product's `payments`. Totals per group and per method. |
 | `purchasing` | Last quantity per product, one name | Last quantities per variant on the new-order payload. |
 | `itemNames` | Shared helper | Called on every name write (product, line, customer). |
 | Backup | Neon history only | Workflow file is in the repo. It runs after merge to `main`, with the two secrets set. |
@@ -29,7 +29,7 @@ Build order:
 2. Quantity rounding and name normalization (no new routes).
 3. Voided invoice read, if a regression is found, and `DELETE` draft.
 4. Per-variant last quantities.
-5. Payment catalog, `mode`, retail invoice, grouped totals, closes.
+5. Payment catalog (done), counter day with retail and wholesale groups, counter invoice in memory, grouped totals, one close per day.
 6. Weekly invoice numbers (§10).
 7. Same-name customer confirm (§11).
 8. Accounting read, last, and only after the owner defines PDR-006 §8.
@@ -64,7 +64,7 @@ Add to the document payload:
 | Field | Values |
 |---|---|
 | `kind` | `WHOLESALE` or `RETAIL` |
-| `paymentMethod` | `{ code, name }` or `null` (always `null` for `ROUTE`) |
+| `paymentMethod` | `{ code, name }` or `null` (always `null` for a Ruta sale) |
 | `voided` | `true` when status is `VOIDED` |
 | `status` | `DRAFT`, `CONFIRMED`, or `VOIDED` so the UI can choose the mark without guessing |
 
@@ -81,7 +81,9 @@ lastQuantity: number   // sum, kept so existing clients still read a total
 
 `lastLines` is empty when the product was not on the latest order. Do not read older orders' `lines` jsonb. Persist the breakdown on the supplier–product link (json array) inside the same save transaction that already writes `last_quantity`, and clear it when the product is omitted.
 
-## 5. Payment methods and mode
+## 5. Payment methods and the counter day
+
+### Payment catalog (built, migration `1760000000023`)
 
 ```text
 payment_methods
@@ -90,42 +92,65 @@ payment_methods
   name        varchar(80) NOT NULL
   active      boolean NOT NULL
   sort_order  int NOT NULL
-
-sales.mode                 varchar(16) NOT NULL DEFAULT 'ROUTE'  -- ROUTE | COUNTER
-sales.payment_method_id    uuid NULL
-sales.closed_at            timestamptz NULL
 ```
 
-Seed two active rows: `CASH` / Efectivo, `NEQUI` / Nequi.
+Seeded `CASH` / Efectivo and `NEQUI` / Nequi. `GET /payment-methods` returns active methods ordered by `sort_order`. The UI does not hardcode the two names, and the domain does not hardcode their ids: a default is resolved by code (`CASH`) at write time.
 
-Backfill in the same migration, after the seed:
+`sales` stays Ruta only. It gets no `mode`, no `payment_method_id`, and no `closed_at`.
 
-- Existing retail days: set the method to `CASH`. They are Punto de venta.
-- Existing wholesale sales: set `mode` to `ROUTE` and leave `payment_method_id` null. Do not assign `CASH` to them.
-- Do not update a row twice. New writes follow the rules below.
+### Counter day (to build)
 
-Rules on the wholesale aggregate:
+```text
+counter_days            -- renamed from retail_days
+  id              uuid PK
+  business_date   date UNIQUE NOT NULL
+  status          UNREVIEWED | REVIEWED
+  total_amount    numeric
+  total_profit    numeric
+  open_items      jsonb  -- { "retail": Product[], "wholesale": Product[] }
+  reviewed_at     timestamptz NULL
+  reviewed_by     uuid NULL
 
-- `ROUTE`: `payment_method_id` must be null, for old rows and for new ones.
-- `COUNTER`, created after the migration: `payment_method_id` is `CASH` or `NEQUI` (any active method) and is required before confirm. The seller chooses. The server does not default a new counter sale to cash.
-- Close (`CloseCounterWholesale`): at least one not-closed `COUNTER` sale, otherwise `NO_SALES_TO_CLOSE`. Set `closed_at` on that slice in one transaction. Operational list filters `closed_at IS NULL`.
+Product
+  productId, productCode, brandName, productName
+  unitPrice       -- retail price in "retail", wholesale price in "wholesale"
+  unitCost        -- null when the product has no cost for that price
+  payments        [{ paymentMethodId, quantity, amount }]
+```
 
-`GET /payment-methods` returns active methods ordered by `sort_order`. The UI does not hardcode the two names.
+Migration:
 
-Retail: store the chosen method on the retail day when the seller generates an invoice. Group the day's money by method in the retail summary and in the close summary. Reject a second close of the same business date.
+- Rename the table.
+- Wrap the existing array: `{ "retail": [], "wholesale": [] }`.
+- Rename `retailPrice` → `unitPrice` and `retailCost` → `unitCost` on each product.
+- `down` reverses the three steps and fails if any `wholesale` group is not empty.
 
-Invoice number and customer rules for a retail invoice follow the existing sale invoice once the retail invoice is a `COUNTER` sale of `kind` `RETAIL`, or a dedicated field on the retail day if the implementer must not force a customer. **Do not invent a walk-in customer.** If retail has no customer, the invoice document uses a fixed label `Consumidor final` supplied by the company profile, not a `customers` row.
+Rules:
+
+- Both groups always exist.
+- A product appears at most once per group. The first sale of the day in that group freezes `unitPrice` and `unitCost`.
+- Each write names the group (`RETAIL` or `WHOLESALE`) and the payment method. A missing method defaults to `CASH`, resolved by code. An unknown method is `PAYMENT_METHOD_UNKNOWN`.
+- A wholesale product without a wholesale price is rejected, as retail already rejects a product without a retail price.
+- Removing a product removes it from one group only. A day whose two groups become empty is deleted, as today.
+- Review is the close for both groups. A second review is `RETAIL_DAY_ALREADY_CLOSED`. The closed day keeps `open_items`.
+
+### Counter invoice
+
+Composed in memory, only when the seller asks to print. No row, no number. Customer is the `CONSUMIDOR FINAL` row seeded by the migration (document `222222222222`). Title from the group: retail → `Factura al detal`, wholesale → `FACTURA`. Prices from the group's `unitPrice`.
 
 ## 6. Totals
 
-Point-of-sale summary endpoints return:
+The counter day response computes, from `open_items`:
 
 ```text
-byMethod: { code: string, name: string, total: number }[]
-total: number
+retail:    { byMethod: { code, name, total }[], total, profit }
+wholesale: { byMethod: { code, name, total }[], total, profit }
+byMethod:  { code, name, total }[]   -- retail + wholesale per method
+total:     number                    -- sold for the day
+profit:    number
 ```
 
-Retail: the open business day. Wholesale counter: sales with `mode = COUNTER` and `closed_at IS NULL`. Ruta summaries omit `byMethod`.
+Methods with no sales are omitted from `byMethod`. None of these figures is a column. Ruta summaries omit `byMethod`.
 
 ## 7. Accounting
 
@@ -142,7 +167,7 @@ No application code. Operators:
 
 ## 9. Errors (stable codes)
 
-`SALE_NOT_FOUND`, `SALE_NOT_DRAFT`, `PAYMENT_METHOD_REQUIRED`, `PAYMENT_METHOD_NOT_ALLOWED`, `PAYMENT_METHOD_UNKNOWN`, `NO_SALES_TO_CLOSE`, `RETAIL_DAY_ALREADY_CLOSED`, `CUSTOMER_NAME_EXISTS`.
+`SALE_NOT_FOUND`, `SALE_NOT_DRAFT`, `PAYMENT_METHOD_UNKNOWN`, `RETAIL_DAY_ALREADY_CLOSED`, `CUSTOMER_NAME_EXISTS`.
 
 ## 10. Weekly invoice numbers
 

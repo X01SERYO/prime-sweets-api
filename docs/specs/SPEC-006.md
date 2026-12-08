@@ -18,14 +18,14 @@ The UI guide is [SPEC-007](../../../prime-sweets-ui/docs/specs/SPEC-007.md).
 | `retail-sales` | One day, review = close | The day becomes the counter day (`counter_days`) with a retail group and a wholesale group. Payment method on each product's `payments`. Totals per group and per method. |
 | `purchasing` | Last quantity per product, one name | Last quantities per variant on the new-order payload. |
 | `itemNames` | Shared helper | Called on every name write (product, line, customer). |
-| Backup | Neon history only | Workflow file is in the repo. It runs after merge to `main`, with the two secrets set. |
+| Backup | Weekly encrypted dump | Done. On `main`, secrets set, first restore checked locally. Production is not restored from the dump. |
 | Accounting | None | Last item. No route until the owner defines PDR-006 §8. |
 | Invoice number | One sequence per delivery date | One sequence per week. See §10. |
 | WhatsApp | None | Still none. |
 
 Build order:
 
-1. The backup workflow file is in the repo. Still to do: secrets, merge to `main`, one manual run, and the date in `operations/backups.md`.
+1. Backup workflow, merge to `main`, secrets, and the local restore check: done. Production is not restored from the dump.
 2. Quantity rounding and name normalization (no new routes).
 3. Voided invoice read, if a regression is found, and `DELETE` draft.
 4. Per-variant last quantities.
@@ -160,10 +160,8 @@ Do not add routes in this batch. When the owner defines the screen, add one quer
 
 No application code. Operators:
 
-1. Set repository secrets `DATABASE_URL_DIRECT` (no pooler) and `BACKUP_PASSPHRASE`.
-2. Run the workflow once from the Actions tab.
-3. Decrypt and `pg_restore` into a throwaway database using `docs/operations/backups.md`.
-4. Write the date in that file's "Last restore test" table.
+1. Repository secrets `DATABASE_URL_DIRECT` (no pooler) and `BACKUP_PASSPHRASE`: done.
+2. First restore: done locally on 2026-12-08. Do not restore over production. The date is in `docs/operations/backups.md`.
 
 ## 9. Errors (stable codes)
 

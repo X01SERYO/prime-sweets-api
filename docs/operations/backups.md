@@ -1,6 +1,6 @@
 # Database backup and restore
 
-**Status:** The workflow file is on `feat/platform-adjustments`. The Sunday run starts only after that branch is merged into `main` and both secrets exist.
+**Status:** Done. The workflow is on `main`. Repository secrets `DATABASE_URL_DIRECT` and `BACKUP_PASSPHRASE` are set. The first restore was checked locally. Production is not restored from these files.
 
 Neon’s free plan keeps about six hours of restore history (1 GB cap). This project keeps its own weekly copy outside Neon.
 
@@ -61,4 +61,4 @@ pg_restore --no-owner --clean --if-exists \
 
 | Date | Where | Result |
 |---|---|---|
-| — | Not tested yet | — |
+| 2026-12-08 | Local database only | Checked. Production was not restored. |

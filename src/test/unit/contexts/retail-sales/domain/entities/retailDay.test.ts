@@ -95,6 +95,13 @@ test('quantity 0, negative, and non-integer values are rejected', () => {
   }
 });
 
+test('adding to an existing product keeps its place in the list', () => {
+  const day = RetailDay.create('day-1', today).addProduct(chocolate, 1, today, cash).addProduct(peanuts, 1, today, cash);
+  const next = day.addProduct(chocolate, 1, today, cash);
+  assert.deepEqual(next.items.map(item => item.productId), ['prod-1', 'prod-2']);
+  assert.equal(next.items[0].quantity, 2);
+});
+
 test('removing a row recomputes totals', () => {
   const day = RetailDay.create('day-1', today).addProduct(chocolate, 2, today, cash).addProduct(peanuts, 1, today, cash);
   const { day: next, becameEmpty } = day.removeItem('prod-1', today, cash);

@@ -144,11 +144,12 @@ export class RetailDay {
     this.assertEditable(today);
     const matches = (item: RetailDayItem) => item.matches(snapshot.productId, saleType, paymentMethodId);
     const existing = this.state.items.find(matches);
-    const updated = existing
-      ? existing.withAddedQuantity(quantity)
-      : RetailDayItem.fromSnapshot(snapshot, quantity, paymentMethodId, saleType);
-    const items = [...this.state.items.filter((item) => !matches(item)), updated];
-    return this.withItems(items);
+    if (existing) {
+      const items = this.state.items.map((item) => (matches(item) ? item.withAddedQuantity(quantity) : item));
+      return this.withItems(items);
+    }
+    const created = RetailDayItem.fromSnapshot(snapshot, quantity, paymentMethodId, saleType);
+    return this.withItems([...this.state.items, created]);
   }
 
   setQuantity(

@@ -38,6 +38,22 @@ export function isRetailQuantity(quantity: number): boolean {
   return Number.isInteger(quantity) && quantity >= 1;
 }
 
+export function isWholesaleQuantity(quantity: number): boolean {
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    return false;
+  }
+  const thousandths = Math.round(quantity * 1000);
+  return Math.abs(quantity * 1000 - thousandths) < 1e-6;
+}
+
+export function isCounterQuantity(quantity: number, saleType: CounterSaleType = CounterSaleType.Retail): boolean {
+  return saleType === CounterSaleType.Wholesale ? isWholesaleQuantity(quantity) : isRetailQuantity(quantity);
+}
+
+function roundQuantity(quantity: number): number {
+  return Math.round(quantity * 1000) / 1000;
+}
+
 export class RetailDayItem {
   private constructor(
     readonly productId: string,
@@ -87,7 +103,7 @@ export class RetailDayItem {
     if (!(snapshot.unitPrice > 0)) {
       throw new ProductWithoutRetailPriceError(snapshot.productId);
     }
-    assertRetailQuantity(quantity);
+    assertCounterQuantity(quantity, saleType);
     return new RetailDayItem(
       snapshot.productId,
       snapshot.productCode,
@@ -96,18 +112,18 @@ export class RetailDayItem {
       saleType,
       snapshot.unitPrice,
       snapshot.unitCost,
-      quantity,
+      roundQuantity(quantity),
       paymentMethodId
     );
   }
 
   withAddedQuantity(quantity: number): RetailDayItem {
-    assertRetailQuantity(quantity);
+    assertCounterQuantity(quantity, this.saleType);
     return this.withQuantity(this._quantity + quantity);
   }
 
   withQuantity(quantity: number): RetailDayItem {
-    assertRetailQuantity(quantity);
+    assertCounterQuantity(quantity, this.saleType);
     return new RetailDayItem(
       this.productId,
       this.productCode,
@@ -116,7 +132,7 @@ export class RetailDayItem {
       this.saleType,
       this.unitPrice,
       this.unitCost,
-      quantity,
+      roundQuantity(quantity),
       this.paymentMethodId
     );
   }
@@ -139,8 +155,8 @@ export class RetailDayItem {
   }
 }
 
-function assertRetailQuantity(quantity: number): void {
-  if (!isRetailQuantity(quantity)) {
+function assertCounterQuantity(quantity: number, saleType: CounterSaleType): void {
+  if (!isCounterQuantity(quantity, saleType)) {
     throw new InvalidRetailQuantityError();
   }
 }

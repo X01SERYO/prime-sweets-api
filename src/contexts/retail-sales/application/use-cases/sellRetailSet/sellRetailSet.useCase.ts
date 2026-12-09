@@ -13,7 +13,7 @@ import { RetailDay, RetailPaymentSplit } from '@/contexts/retail-sales/domain/en
 import { methodIdFor } from '@/contexts/retail-sales/application/retailPaymentMethod';
 import { ProductNotFoundForRetailError } from '@/contexts/retail-sales/domain/errors/productNotFoundForRetail.error';
 import { InvalidRetailQuantityError } from '@/contexts/retail-sales/domain/errors/invalidRetailQuantity.error';
-import { CounterSaleType, isRetailQuantity } from '@/contexts/retail-sales/domain/entities/retailDayItem';
+import { CounterSaleType, isCounterQuantity } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 
 const FINAL_CONSUMER = {
   documentType: 'CC',
@@ -74,7 +74,7 @@ export class SellRetailSetUseCase {
       const today = this.calendar.today();
       const lines: RetailTicketItem[] = [];
       for (const item of dto.items) {
-        if (!isRetailQuantity(item.quantity)) {
+        if (!isCounterQuantity(item.quantity, dto.saleType ?? CounterSaleType.Retail)) {
           return Result.fail(new InvalidRetailQuantityError());
         }
         const snapshot = await this.snapshots.getSnapshot(item.productId, dto.saleType ?? CounterSaleType.Retail);

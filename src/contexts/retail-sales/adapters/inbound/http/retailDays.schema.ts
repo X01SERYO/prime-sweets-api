@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { RequestValidationSchema } from '@/apps/middlewares/validateRequest';
 import { RetailDayStatus } from '@/contexts/retail-sales/domain/entities/retailDay';
-import { CounterSaleType } from '@/contexts/retail-sales/domain/entities/retailDayItem';
+import { CounterSaleType, isCounterQuantity } from '@/contexts/retail-sales/domain/entities/retailDayItem';
 
-const retailQuantity = z.number().int().min(1, 'quantity must be an integer of at least 1');
 const saleType = z.enum(CounterSaleType).optional();
+const quantityMessage = 'quantity must be an integer of at least 1, or a positive wholesale quantity with up to 3 decimals';
+
+function rejectQuantity(quantity: number, type: CounterSaleType | undefined, ctx: z.RefinementCtx, path: (string | number)[]): void {
+  if (!isCounterQuantity(quantity, type ?? CounterSaleType.Retail)) {
+    ctx.addIssue({ code: 'custom', message: quantityMessage, path });
+  }
+}
 const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD');
 
 export const getTodayRetailDaySchema: RequestValidationSchema = {};
@@ -22,18 +28,20 @@ export const sellRetailSetSchema: RequestValidationSchema = {
     saleType,
     items: z.array(z.object({
       productId: z.string().trim().min(1),
-      quantity: retailQuantity,
+      quantity: z.number(),
     })).min(1),
+  }).superRefine((data, ctx) => {
+    data.items.forEach((item, index) => rejectQuantity(item.quantity, data.saleType, ctx, ['items', index, 'quantity']));
   }),
 };
 
 export const addRetailItemSchema: RequestValidationSchema = {
   body: z.object({
     productId: z.string().trim().min(1, 'productId is required'),
-    quantity: retailQuantity,
+    quantity: z.number(),
     paymentMethodId: z.uuid().optional(),
     saleType,
-  }),
+  }).superRefine((data, ctx) => rejectQuantity(data.quantity, data.saleType, ctx, ['quantity'])),
 };
 
 export const setRetailItemQuantitySchema: RequestValidationSchema = {
@@ -41,10 +49,10 @@ export const setRetailItemQuantitySchema: RequestValidationSchema = {
     productId: z.string().trim().min(1, 'productId is required'),
   }),
   body: z.object({
-    quantity: retailQuantity,
+    quantity: z.number(),
     paymentMethodId: z.uuid().optional(),
     saleType,
-  }),
+  }).superRefine((data, ctx) => rejectQuantity(data.quantity, data.saleType, ctx, ['quantity'])),
 };
 
 export const removeRetailItemSchema: RequestValidationSchema = {

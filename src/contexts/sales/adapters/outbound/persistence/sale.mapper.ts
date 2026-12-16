@@ -1,8 +1,10 @@
 import { Sale, SaleStatus } from '@/contexts/sales/domain/entities/sale';
 import { InvalidSaleError } from '@/contexts/sales/domain/errors/invalidSale.error';
 import { SaleItem } from '@/contexts/sales/domain/entities/saleItem';
+import { InvoiceEntity } from './invoice.entity';
 import { SaleEntity } from './sale.entity';
 import { SaleItemEntity } from './saleItem.entity';
+import { randomUUID } from 'crypto';
 
 function toSaleStatus(status: string): SaleStatus {
   if (status === 'DRAFT' || status === 'CONFIRMED' || status === 'VOIDED') {
@@ -35,8 +37,8 @@ export class SaleMapper {
       businessDate: String(entity.businessDate).slice(0, 10),
       deliveryDate: String(entity.deliveryDate).slice(0, 10),
       status: toSaleStatus(entity.status),
-      invoiceNumber: entity.invoiceNumber,
-      invoiceBusinessDate: entity.invoiceBusinessDate,
+      invoiceNumber: entity.invoice?.number ?? null,
+      invoiceBusinessDate: entity.invoice?.issuedOn ? String(entity.invoice.issuedOn).slice(0, 10) : null,
       items,
       createdAt: entity.createdAt,
       confirmedAt: entity.confirmedAt,
@@ -56,8 +58,15 @@ export class SaleMapper {
     entity.businessDate = primitives.businessDate;
     entity.deliveryDate = primitives.deliveryDate;
     entity.status = primitives.status;
-    entity.invoiceNumber = primitives.invoiceNumber;
-    entity.invoiceBusinessDate = primitives.invoiceBusinessDate;
+    entity.invoice = primitives.invoiceNumber
+      ? Object.assign(new InvoiceEntity(), {
+          id: randomUUID(),
+          saleId: primitives.id,
+          sequenceId: primitives.deliveryDate,
+          number: primitives.invoiceNumber,
+          issuedOn: primitives.invoiceBusinessDate
+        })
+      : null;
     entity.totalAmount = primitives.totalAmount;
     entity.totalCost = Math.round(primitives.items.reduce((sum, item) => sum + item.unitCost * item.quantity, 0) * 100) / 100;
     entity.totalProfit = primitives.totalProfit;

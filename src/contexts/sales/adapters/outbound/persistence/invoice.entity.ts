@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, OneToOne, PrimaryColumn } from 'typeorm';
 
 @Entity('invoices')
 export class InvoiceEntity {
@@ -16,4 +16,8 @@ export class InvoiceEntity {
 
   @Column({ type: 'date', name: 'issued_on' })
   issuedOn!: string;
+
+  @OneToOne('SaleEntity', 'invoice')
+  @JoinColumn({ name: 'sale_id' })
+  sale!: unknown;
 }

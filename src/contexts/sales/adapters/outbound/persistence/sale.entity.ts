@@ -4,15 +4,16 @@ import {
   Entity,
   Index,
   OneToMany,
+  OneToOne,
   PrimaryColumn,
   UpdateDateColumn
 } from 'typeorm';
+import { InvoiceEntity } from './invoice.entity';
 import { SaleItemEntity } from './saleItem.entity';
 
 @Entity('sales')
 @Index('IDX_sales_seller_id', ['sellerId'])
 @Index('IDX_sales_customer_id', ['customerId'])
-@Index('UQ_sales_delivery_date_invoice_number', ['deliveryDate', 'invoiceNumber'], { unique: true })
 @Index('IDX_sales_delivery_date_status', ['deliveryDate', 'status'])
 export class SaleEntity {
   @PrimaryColumn({ type: 'uuid' })
@@ -35,12 +36,6 @@ export class SaleEntity {
 
   @Column({ type: 'varchar', length: 20, nullable: false, default: 'DRAFT' })
   status!: string;
-
-  @Column({ type: 'varchar', length: 50, name: 'invoice_number', nullable: true })
-  invoiceNumber!: string | null;
-
-  @Column({ type: 'varchar', length: 10, name: 'invoice_business_date', nullable: true })
-  invoiceBusinessDate!: string | null;
 
   @Column({ type: 'date', name: 'delivery_date' })
   deliveryDate!: string;
@@ -65,6 +60,9 @@ export class SaleEntity {
 
   @OneToMany(() => SaleItemEntity, (item) => item.sale, { cascade: true, eager: true })
   items!: SaleItemEntity[];
+
+  @OneToOne(() => InvoiceEntity, (invoice) => invoice.sale, { eager: true })
+  invoice!: InvoiceEntity | null;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;

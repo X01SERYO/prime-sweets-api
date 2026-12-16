@@ -26,9 +26,12 @@ This index is the map of project documents. Runtime descriptions below match the
 | [pdrs/PDR-006.md](./pdrs/PDR-006.md) | Platform adjustments: modes, payment catalog, draft delete, invoice marks, accounting cut, backup | Proposal. Not a description of the running API. |
 | [specs/SPEC-006.md](./specs/SPEC-006.md) | Implementation guide for PDR-006 | Proposed. Do not copy it into architecture, data-model, or flows until the code lands. |
 | [adrs/ADR-006.md](./adrs/ADR-006.md) | Mode and payment stay on the existing sale; accounting is a read; backup is operations | Proposed. Binding for PDR-006. |
+| [pdrs/PDR-007.md](./pdrs/PDR-007.md) | One sale model, split payments at Punto de venta, and accounting | Proposal. Branch `feat/split-payments-sales`. Supersedes PDR-006 D14 and §8. |
+| [specs/SPEC-007.md](./specs/SPEC-007.md) | Implementation guide for PDR-007: target schema, migrations, endpoints, use cases, removals | Proposed. Do not copy it into architecture, data-model, or flows until the code lands. |
+| [adrs/ADR-007.md](./adrs/ADR-007.md) | One `Sale` aggregate with payments; business day is a read; `retail-sales` removed; accounting read context | Proposed. Supersedes ADR-004, parts of ADR-005 and ADR-006. |
 | [architecture/](./architecture/README.md) | C4 model of **the current API** | Implemented. One C4 set only. |
-| [data-model/](./data-model/README.md) | Entities, tables, and relations verified in code and migrations | Catalog, customers, sales, and the invoice sequence. There is no Sales Day table. Load Sheet, invoice list, and invoice document are projections and have no table. |
-| [flows/](./flows/README.md) | Business/application flows verified in code | Identity, catalog, customers, sales by delivery date, Load Sheet, invoice listing, invoice generation, and Alegra outbound sync. Remaining gaps are listed, not invented. |
+| [data-model/](./data-model/README.md) | Entities, tables, and relations verified in code and migrations | Catalog, customers, sales, and the invoice sequence. There is no Sales Day table. Load Sheet, invoice list, and invoice document are projections and have no table. An "Approved target" section records the PDR-007 schema; it is not migrated yet. |
+| [flows/](./flows/README.md) | Business/application flows verified in code | Identity, catalog, customers, sales by delivery date, Load Sheet, invoice listing, invoice generation, and Alegra outbound sync. Remaining gaps are listed, not invented. An "Approved target" section records the PDR-007 counter and stock flows; they are not in the code yet. |
 | [technical-debt.md](./technical-debt.md) | Central register of technical debt, hypotheses, and pending technical decisions | Active. Living register updated as items are resolved. |
 | [operations/backups.md](./operations/backups.md) | Weekly encrypted `pg_dump` outside Neon, retention, and restore steps | Done. On `main`, secrets set, first restore checked locally. |
 

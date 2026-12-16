@@ -13,6 +13,6 @@ Canonical domain terms follow the PDR (`Sale`, `Load Sheet`, `Customer`, `Catalo
 | 3 — Component | Which modules sit inside the API? | [03-component.md](./03-component.md) |
 | 4 — Code | How is the critical implemented flow wired? | [04-code.md](./04-code.md) |
 
-Related: [data model](../data-model/README.md), [flows](../flows/README.md).
+Related: [data model](../data-model/README.md), [flows](../flows/README.md). The approved PDR-007 target (one sale model, counter payments, reference stock) is in [03-component.md](./03-component.md) under "Approved target" and is not in the code yet.
 
 `purchasing` is a bounded context. It does not import sales, retail, customers, fulfillment, or Alegra. Catalog cost and names are read through `CatalogPurchaseProductReader`. See [ADR-005](../adrs/ADR-005.md) and [flows](../flows/README.md).

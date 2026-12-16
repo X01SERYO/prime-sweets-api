@@ -124,3 +124,13 @@ src/
 `GET /invoices/:saleId` renders a confirmed or voided sale into an invoice document. It does not write Sales tables and does not allocate an invoice number. The UI prints that document with the Windows print dialog. This API has no printer adapter.
 
 There is no `/sales-days` route. Alegra uses `application/ports/outbound` and `adapters/outbound/http`.
+
+## Approved target (not in the code yet)
+
+Approved 2026-12-10 in [ADR-007](../adrs/ADR-007.md) and [SPEC-007](../specs/SPEC-007.md), branch `feat/split-payments-sales`.
+
+- The `retail-sales` context is removed. Counter sales live in `sales`, distinguished by `channel = COUNTER`. Ruta and Punto de venta are the only two sale kinds.
+- A counter sale stores its lines and its payments. The day has one pool per payment method and price list (the sum of its payments). Lowering or deleting a product reduces those pools cash first, then Nequi, and the response says how much left each method. No product is tied to a method.
+- `business_days` keeps only the close (`UNREVIEWED` or `REVIEWED`). Reviewing a day deletes nothing.
+- `accounting` is a new read-only context (`GET /accounting/summary`), built last, after its content is confirmed (PDR-007 Q2).
+- `purchasing` stores the reference stock per order, product, and variant in `purchase_order_stock`. No other context reads it.

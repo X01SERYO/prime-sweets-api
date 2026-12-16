@@ -194,6 +194,28 @@ Context `purchasing`. A purchase order does not change stock, sales, invoices, o
 4. `PATCH /purchase-orders/:id` replaces lines of the order that still has lines. Any other order is `PURCHASE_ORDER_NOT_EDITABLE`. `previousQuantity` stays; `lastQuantity` is replaced.
 5. `GET /purchase-orders?supplierId=` returns headers, newest first. `GET /purchase-orders/:id` returns lines only while `hasLines` is true.
 
+## Approved target (not in the code yet)
+
+Approved 2026-12-10 in [PDR-007](../pdrs/PDR-007.md) and [SPEC-007](../specs/SPEC-007.md). The rules below replace the counter-day behavior when the branch lands. Ruta (§5 to §9) does not change.
+
+### Punto de venta
+
+`POST /counter-sales` records one counter sale with its lines and its payments. Payments must add up to the total. One method or several (cash and Nequi) follow the same rule.
+
+The day has one money pool per method and price list: the sum of every payment recorded that day with that method, whether it came from a quick add or from a sale with chosen methods. No product belongs to a method.
+
+While the day is open (today and not reviewed):
+
+- Adding quantity grows the product line and the cash pool.
+- Lowering a quantity or deleting a product line shrinks the pools, **cash first, then Nequi**. The response reports the amount removed per method and the screen shows it in a toast, for example "Se quitó $6.000 en efectivo y $1.000 por Nequi".
+- Deleting the last line of the day leaves every pool at zero.
+
+`POST /business-days/review` only marks the day `REVIEWED`. It deletes nothing, so a closed day keeps its lines and payments. The 13 days that lost their detail did so in an older migration, not at review (PDR-007 Q3).
+
+### Purchase orders
+
+`POST /purchase-orders` and `PATCH /purchase-orders/:id` gain an optional `stock` list, one entry per product and variant (whole units, zero or more). `GET /suppliers/:id` returns the last and the previous stock per variant, summed per product. Stock is a reference: no sale and no purchase changes it.
+
 ## Pending definition / not implemented
 
 Authentication is built: `POST /auth/login`, `GET /auth/session`, and `POST /auth/logout`. Sessions are stored in Postgres and survive a process restart until they expire. A seller keeps at most 3 open sessions; a new login closes the oldest. Business routes reject a missing or unknown token with `INVALID_SESSION`.

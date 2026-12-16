@@ -280,6 +280,21 @@ The Load Sheet is not a table. `GenerateLoadSheet` builds it in memory from conf
 - Sales require an existing customer and an existing user as seller (FK constraints).
 - Deleting a sale cascades to its `sale_items`. Physical deletion of confirmed sales is forbidden at domain/application level (only logical `VOIDED` status is permitted).
 
+## Approved target (not in the database yet)
+
+Approved 2026-12-10 in [PDR-007](../pdrs/PDR-007.md), [ADR-007](../adrs/ADR-007.md), and [SPEC-007](../specs/SPEC-007.md), branch `feat/split-payments-sales`. Nothing below is migrated. The full DDL and the migration order are SPEC-007 §1 and §4.
+
+- `counter_days` is replaced by `business_days` (close status only: `UNREVIEWED` or `REVIEWED`) and by counter rows in `sales`.
+- `sales` gains `channel` (`ROUTE` or `COUNTER`) and `price_list` (`RETAIL` or `WHOLESALE`). `capture_date` becomes `business_date`. Ruta keeps its draft, confirm, and void rules. A counter sale is always `CONFIRMED` and is never voided.
+- `sale_items` becomes `sale_lines` (`unit_price`, `unit_cost`). `product_id` is nullable only for the 13 compacted days of the migration (PDR-007 Q3).
+- `sale_payments` (`sale_id`, `payment_method_id`, `amount`) stores how a counter sale was paid. A product is never tied to a method.
+- `invoices` holds the Ruta invoice number. The columns leave `sales`.
+- `purchase_order_lines` replaces the `purchase_orders.lines` jsonb for every order, and `purchase_order_stock` stores the reference stock per order, product, and variant (PDR-007 D18). It is not an inventory.
+- `supplier_products` keeps only the link and an optional item name. Last and previous quantities and stock are read from the last two orders.
+- `sessions` drops the copied email and name and reads them from `users`.
+
+The 13 reviewed days without products (2026-11-20 to 2026-12-04) each become one counter sale with a single productless line and one cash payment for the day's total (Q3, decided 2026-12-10).
+
 ## Source file not in the schema
 
 Channel prices live on `product_prices`. There is no `price_lists` table in the verified database model.

@@ -104,7 +104,6 @@ erDiagram
         varchar product_code "snapshot"
         varchar catalog_name "snapshot"
         varchar item_name "line name / variant"
-        varchar brand_name "snapshot"
         numeric quantity
         numeric unit_price
         numeric unit_cost }
@@ -159,7 +158,7 @@ sales                                           -- changed
   + channel        varchar(10) NOT NULL CHECK IN ('ROUTE','COUNTER')
   + price_list     varchar(10) NOT NULL CHECK IN ('WHOLESALE','RETAIL')
   ~ capture_date   -> business_date date NOT NULL FK business_days(business_date)
-  ~ delivery_date  NULL; CHECK ((channel = 'ROUTE') = (delivery_date IS NOT NULL))
+  = delivery_date  NOT NULL; a COUNTER sale stores its business_date (delivered at the counter)
   + total_cost     numeric(12,2) NOT NULL DEFAULT 0
   - invoice_number, invoice_business_date, total_profit, total_quantity
   CHECK (channel = 'COUNTER' OR price_list = 'WHOLESALE')
@@ -169,9 +168,8 @@ sales                                           -- changed
 
 sale_lines                                      -- renamed from sale_items
   ~ wholesale_price -> unit_price  numeric(12,2) NOT NULL
-  ~ wholesale_cost  -> unit_cost   numeric(12,2) NULL   -- counter products may lack cost (as today)
-  ~ product_id      nullable                          -- null only for the compacted-day line of migration 5 (PDR-007 Q3); every new sale has a product
-  + brand_name      varchar(255) NOT NULL DEFAULT ''
+  ~ wholesale_cost  -> unit_cost   numeric(12,2) NULL   -- counter products may lack cost (as today); null means "unknown", not 0
+  = product_id      NOT NULL                          -- the brand is read through products.brand_id (FK RESTRICT keeps the product)
   - total_price, profit
   CHECK (quantity > 0)
 
@@ -263,7 +261,7 @@ Sale (root)
                           -- drops the product's line; reduces the day's pools by its amount: CASH first,
                           -- then the other methods; drops payments that reach zero
 
-SaleLine        id, productId, productCode, catalogName, itemName, brandName, quantity, unitPrice, unitCost | null
+SaleLine        id, productId, productCode, catalogName, itemName, quantity, unitPrice, unitCost | null
 SalePayment     id, paymentMethodId, amount
 BusinessDay     businessDate, status: UNREVIEWED | REVIEWED, reviewedAt, reviewedBy
                 static open(date); review(userId, now) -> BusinessDayAlreadyReviewedError
@@ -294,10 +292,10 @@ Quantity rules move from `retailDayItem.ts` to `sales/domain/services/saleQuanti
 Each step is its own migration with a working `down` unless marked one-way.
 
 1. **`CreateSalePaymentsAndBusinessDays`**: create `business_days`, `sale_payments`, `invoices`; add `sales.channel` (backfill `ROUTE`), `price_list` (backfill `WHOLESALE`), `total_cost`; add `customers.is_final_consumer` and set it on document `CC 222222222222`.
-2. **`RenameSaleItemsToSaleLines`**: rename table and columns; `unit_cost` nullable; add `brand_name` (backfill from `products` → `brands`); backfill `sales.total_cost`.
+2. **`RenameSaleItemsToSaleLines`**: rename table and columns; `unit_cost` nullable; backfill `sales.total_cost`. No brand column: views join `products` → `brands`.
 3. **`BackfillBusinessDays`**: one `business_days` row per distinct `sales.capture_date` and per `counter_days.business_date`, copying `status`, `reviewed_at`, `reviewed_by` from `counter_days`; rename `capture_date` → `business_date` and add the FK.
 4. **`MoveInvoiceNumbers`**: insert `invoices` from `sales` rows with `invoice_number`; drop the two columns and the old unique index.
-5. **`BackfillCounterSales`** (one-way): a day with no products and a total > 0 (the 13 compacted days, PDR-007 Q3) becomes one counter sale on `RETAIL` with a single line that has no product (`product_id` null, snapshots empty, quantity 1, `unit_price` = the day's total) and one `CASH` payment of the same amount. For every other day, per group (`retail` → `RETAIL`, `wholesale` → `WHOLESALE`): the products become lines of one counter sale and the totals per method become its payments. All rows: `COUNTER`, `CONFIRMED`, final consumer, `business_date`, `seller_id` = day reviewer or the first user, `confirmed_at` = day `created_at`; lines keep quantity, unitPrice, unitCost, and snapshots. Post-check: per day and method, `sum(sale_payments.amount)` equals the step 0 baseline; raise on mismatch.
+5. **`BackfillCounterSales`** (one-way): a day with no products and a total > 0 (the 13 compacted days, PDR-007 Q3) becomes one counter sale on `RETAIL` with no lines, `total_amount` = the day's total, `total_profit` and `total_cost` from the day row, and one `CASH` payment of the same amount. Only these migrated sales may have no lines; every new sale needs at least one. For every other day, per group (`retail` → `RETAIL`, `wholesale` → `WHOLESALE`): the products become lines of one counter sale and the totals per method become its payments. All rows: `COUNTER`, `CONFIRMED`, final consumer, `business_date`, `seller_id` = day reviewer or the first user, `confirmed_at` = day `created_at`; lines keep quantity, unitPrice, unitCost, and snapshots. Post-check: per day and method, `sum(sale_payments.amount)` equals the step 0 baseline; raise on mismatch.
 6. **`DropCounterDays`** (one-way): drop `counter_days`.
 7. **`DropDerivedSaleColumns`**: drop `sales.total_profit`, `total_quantity`, `sale_lines.total_price`, `profit`; add the `CHECK`s and indexes of §1.1.
 8. **`NormalizeProductPrices`**: rename `channel` → `price_list`, uppercase values, update the `CHECK`.

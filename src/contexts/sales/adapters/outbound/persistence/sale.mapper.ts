@@ -22,8 +22,8 @@ export class SaleMapper {
         catalogName: itemEntity.catalogName,
         itemName: itemEntity.itemName,
         quantity: Number(itemEntity.quantity),
-        wholesalePrice: Number(itemEntity.wholesalePrice),
-        wholesaleCost: Number(itemEntity.wholesaleCost),
+        wholesalePrice: Number(itemEntity.unitPrice),
+        wholesaleCost: itemEntity.unitCost == null ? 0 : Number(itemEntity.unitCost),
         createdAt: itemEntity.createdAt
       })
     );
@@ -75,8 +75,8 @@ export class SaleMapper {
       itemEntity.catalogName = item.catalogName;
       itemEntity.itemName = item.itemName;
       itemEntity.quantity = item.quantity;
-      itemEntity.wholesalePrice = item.wholesalePrice;
-      itemEntity.wholesaleCost = item.wholesaleCost;
+      itemEntity.unitPrice = item.wholesalePrice;
+      itemEntity.unitCost = item.wholesaleCost;
       itemEntity.totalPrice = item.totalPrice;
       itemEntity.profit = item.profit;
       itemEntity.createdAt = new Date(item.createdAt);

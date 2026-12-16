@@ -286,7 +286,7 @@ Approved 2026-12-10 in [PDR-007](../pdrs/PDR-007.md), [ADR-007](../adrs/ADR-007.
 
 - `counter_days` is replaced by `business_days` (close status only: `UNREVIEWED` or `REVIEWED`) and by counter rows in `sales`.
 - `sales` gains `channel` (`ROUTE` or `COUNTER`) and `price_list` (`RETAIL` or `WHOLESALE`). `capture_date` becomes `business_date`. Ruta keeps its draft, confirm, and void rules. A counter sale is always `CONFIRMED` and is never voided.
-- `sale_items` becomes `sale_lines` (`unit_price`, `unit_cost`). `product_id` is nullable only for the 13 compacted days of the migration (PDR-007 Q3).
+- `sale_items` becomes `sale_lines` (`unit_price`, `unit_cost`). `product_id` stays NOT NULL and there is no brand column (read through `products.brand_id`). The 13 compacted days (PDR-007 Q3) become counter sales with no lines and one `CASH` payment. A counter sale stores `delivery_date = business_date`.
 - `sale_payments` (`sale_id`, `payment_method_id`, `amount`) stores how a counter sale was paid. A product is never tied to a method.
 - `invoices` holds the Ruta invoice number. The columns leave `sales`.
 - `purchase_order_lines` replaces the `purchase_orders.lines` jsonb for every order, and `purchase_order_stock` stores the reference stock per order, product, and variant (PDR-007 D18). It is not an inventory.

@@ -10,9 +10,9 @@ import {
 } from 'typeorm';
 import { SaleEntity } from './sale.entity';
 
-@Entity('sale_items')
-@Index('IDX_sale_items_sale_id', ['saleId'])
-@Index('IDX_sale_items_product_id', ['productId'])
+@Entity('sale_lines')
+@Index('IDX_sale_lines_sale_id', ['saleId'])
+@Index('IDX_sale_lines_product_id', ['productId'])
 export class SaleItemEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;
@@ -35,11 +35,11 @@ export class SaleItemEntity {
   @Column({ type: 'numeric', precision: 12, scale: 3, nullable: false })
   quantity!: number;
 
-  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'wholesale_price', nullable: false })
-  wholesalePrice!: number;
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'unit_price', nullable: false })
+  unitPrice!: number;
 
-  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'wholesale_cost', nullable: false })
-  wholesaleCost!: number;
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'unit_cost', nullable: true })
+  unitCost!: number | null;
 
   @Column({ type: 'numeric', precision: 12, scale: 2, name: 'total_price', nullable: false })
   totalPrice!: number;

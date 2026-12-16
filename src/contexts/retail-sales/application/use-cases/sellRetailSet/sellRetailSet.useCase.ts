@@ -14,12 +14,7 @@ import { methodIdFor } from '@/contexts/retail-sales/application/retailPaymentMe
 import { ProductNotFoundForRetailError } from '@/contexts/retail-sales/domain/errors/productNotFoundForRetail.error';
 import { InvalidRetailQuantityError } from '@/contexts/retail-sales/domain/errors/invalidRetailQuantity.error';
 import { CounterSaleType, isCounterQuantity } from '@/contexts/retail-sales/domain/entities/retailDayItem';
-
-const FINAL_CONSUMER = {
-  documentType: 'CC',
-  documentNumber: '222222222222',
-  name: 'CONSUMIDOR FINAL'
-};
+import { FINAL_CONSUMER } from '@/contexts/customers/domain/finalConsumer';
 
 export type RetailTicketItem = {
   productId: string;

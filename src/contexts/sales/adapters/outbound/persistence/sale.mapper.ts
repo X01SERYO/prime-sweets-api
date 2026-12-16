@@ -51,12 +51,15 @@ export class SaleMapper {
     entity.id = primitives.id;
     entity.sellerId = primitives.sellerId;
     entity.customerId = primitives.customerId;
+    entity.channel = 'ROUTE';
+    entity.priceList = 'WHOLESALE';
     entity.captureDate = primitives.captureDate;
     entity.deliveryDate = primitives.deliveryDate;
     entity.status = primitives.status;
     entity.invoiceNumber = primitives.invoiceNumber;
     entity.invoiceBusinessDate = primitives.invoiceBusinessDate;
     entity.totalAmount = primitives.totalAmount;
+    entity.totalCost = Math.round(primitives.items.reduce((sum, item) => sum + item.wholesaleCost * item.quantity, 0) * 100) / 100;
     entity.totalProfit = primitives.totalProfit;
     entity.totalQuantity = primitives.totalQuantity;
     entity.confirmedAt = primitives.confirmedAt ? new Date(primitives.confirmedAt) : null;

@@ -24,6 +24,12 @@ export class SaleEntity {
   @Column({ type: 'uuid', name: 'customer_id', nullable: false })
   customerId!: string;
 
+  @Column({ type: 'varchar', length: 10, default: 'ROUTE' })
+  channel!: string;
+
+  @Column({ type: 'varchar', length: 10, name: 'price_list', default: 'WHOLESALE' })
+  priceList!: string;
+
   @Column({ type: 'date', name: 'capture_date' })
   captureDate!: string;
 
@@ -41,6 +47,9 @@ export class SaleEntity {
 
   @Column({ type: 'numeric', precision: 12, scale: 2, name: 'total_amount', default: 0 })
   totalAmount!: number;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'total_cost', default: 0 })
+  totalCost!: number;
 
   @Column({ type: 'numeric', precision: 12, scale: 2, name: 'total_profit', default: 0 })
   totalProfit!: number;

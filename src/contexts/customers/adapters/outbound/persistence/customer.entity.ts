@@ -24,6 +24,9 @@ export class CustomerEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   address!: string | null;
 
+  @Column({ type: 'boolean', name: 'is_final_consumer', default: false })
+  isFinalConsumer!: boolean;
+
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;
 

@@ -4,6 +4,7 @@ import { customerNameKey } from '@/contexts/customers/domain/customerName';
 import { CustomerAlreadyExistsError } from '@/contexts/customers/domain/errors/customerAlreadyExists.error';
 import { CustomerRepository } from '@/contexts/customers/application/ports/outbound/customer.repository';
 import { CustomerEntity } from '@/contexts/customers/adapters/outbound/persistence/customer.entity';
+import { isFinalConsumer } from '@/contexts/customers/domain/finalConsumer';
 import { isUniqueCustomerDocumentViolation } from './customerDocumentConflict';
 
 export class TypeOrmCustomerRepository implements CustomerRepository {
@@ -70,7 +71,8 @@ export class TypeOrmCustomerRepository implements CustomerRepository {
         name: customer.name,
         phone: customer.phone,
         email: customer.email,
-        address: customer.address
+        address: customer.address,
+        isFinalConsumer: isFinalConsumer(customer.documentType, customer.documentNumber)
       });
     } catch (error) {
       if (isUniqueCustomerDocumentViolation(error)) {

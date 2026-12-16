@@ -22,7 +22,7 @@ test('RemoveSaleItemUseCase - removes item from sale', async () => {
     unitPrice: 500,
     unitCost: 300
   });
-  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' })
+  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' })
     .addItem(item1)
     .addItem(item2);
 

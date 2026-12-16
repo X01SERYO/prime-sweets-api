@@ -9,7 +9,7 @@ import { SaleNotDraftError } from '@/contexts/sales/domain/errors/saleNotDraft.e
 import { SaleNotFoundError } from '@/contexts/sales/domain/errors/saleNotFound.error';
 
 function draft(): Sale {
-  return Sale.create({ id: 's-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-11-05' });
+  return Sale.create({ id: 's-1', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-11-05' });
 }
 
 function setup(current: Sale | null) {

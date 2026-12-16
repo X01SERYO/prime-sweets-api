@@ -10,7 +10,7 @@ function sale(): Sale {
   return Sale.create({
     id: 's-1',
     sellerId: 'seller-1',
-    captureDate: '2026-11-14',
+    businessDate: '2026-11-14',
     customerId: 'c-1',
     deliveryDate: '2026-11-14'
   }).addItem(
@@ -27,7 +27,7 @@ function sale(): Sale {
 
 test('TypeOrmSaleRepository saves, finds, and filters sales', async () => {
   const stored = SaleMapper.toEntity(sale());
-  stored.captureDate = '2026-11-14';
+  stored.businessDate = '2026-11-14';
   stored.deliveryDate = '2026-11-14';
   const query = {
     leftJoinAndSelect: () => query,

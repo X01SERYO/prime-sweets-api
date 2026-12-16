@@ -32,7 +32,7 @@ export class SaleMapper {
       id: entity.id,
       sellerId: entity.sellerId,
       customerId: entity.customerId,
-      captureDate: String(entity.captureDate).slice(0, 10),
+      businessDate: String(entity.businessDate).slice(0, 10),
       deliveryDate: String(entity.deliveryDate).slice(0, 10),
       status: toSaleStatus(entity.status),
       invoiceNumber: entity.invoiceNumber,
@@ -53,7 +53,7 @@ export class SaleMapper {
     entity.customerId = primitives.customerId;
     entity.channel = 'ROUTE';
     entity.priceList = 'WHOLESALE';
-    entity.captureDate = primitives.captureDate;
+    entity.businessDate = primitives.businessDate;
     entity.deliveryDate = primitives.deliveryDate;
     entity.status = primitives.status;
     entity.invoiceNumber = primitives.invoiceNumber;

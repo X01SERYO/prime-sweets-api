@@ -81,7 +81,7 @@ test('CreateSaleUseCase - successfully creates a draft sale without initial item
   assert.equal(result.isSuccess, true);
   assert.equal(result.value?.status, 'DRAFT');
   assert.equal(result.value?.sellerId, 'seller-1');
-  assert.equal(result.value?.captureDate, '2026-11-04');
+  assert.equal(result.value?.businessDate, '2026-11-04');
   assert.equal(result.value?.customerId, 'cust-001');
   assert.equal(result.value?.items.length, 0);
   assert.equal(savedSales.length, 1);

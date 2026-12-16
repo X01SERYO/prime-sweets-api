@@ -30,8 +30,8 @@ export class SaleEntity {
   @Column({ type: 'varchar', length: 10, name: 'price_list', default: 'WHOLESALE' })
   priceList!: string;
 
-  @Column({ type: 'date', name: 'capture_date' })
-  captureDate!: string;
+  @Column({ type: 'date', name: 'business_date' })
+  businessDate!: string;
 
   @Column({ type: 'varchar', length: 20, nullable: false, default: 'DRAFT' })
   status!: string;

@@ -131,7 +131,7 @@ Body may include `documentType`, `documentNumber`, `name`, `phone`, `email`, `ad
 
 ## 5. Delivery day
 
-There is no Sales Day. A sale stores `sellerId` (the session user), `captureDate` (the business day it was taken), and `deliveryDate`. Allowed delivery dates are today through Sunday of the current week in `America/Bogota`. A day never locks. A draft cannot be voided. A confirmed sale can be edited or voided on any week.
+There is no Sales Day. A sale stores `sellerId` (the session user), `businessDate` (the business day it was taken), and `deliveryDate`. Allowed delivery dates are today through Sunday of the current week in `America/Bogota`. A day never locks. A draft cannot be voided. A confirmed sale can be edited or voided on any week.
 
 ### Change delivery date — `PATCH /sales/:id/delivery-date`
 
@@ -148,7 +148,7 @@ Body: `customerId`, `deliveryDate`. `sellerId` comes from the session, not the b
 
 1. Reject a delivery date before today or after Sunday (`DELIVERY_DATE_OUT_OF_RANGE`).
 2. Reject an unknown customer.
-3. Persist a `DRAFT` with `captureDate` equal to today.
+3. Persist a `DRAFT` with `businessDate` equal to today.
 
 ### Add, update, and remove items
 

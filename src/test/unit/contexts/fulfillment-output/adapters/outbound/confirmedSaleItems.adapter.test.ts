@@ -20,7 +20,7 @@ function sale(id: string, status: 'DRAFT' | 'CONFIRMED' | 'VOIDED', items: SaleI
   return Sale.create({
     id,
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'c-1', deliveryDate: '2026-10-31',
     status,
     invoiceNumber: status === 'DRAFT' ? null : `INV-${id}`,

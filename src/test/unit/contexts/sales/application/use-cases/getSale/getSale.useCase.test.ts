@@ -6,7 +6,7 @@ import { SaleRepository } from '@/contexts/sales/application/ports/outbound/sale
 import { SaleNotFoundError } from '@/contexts/sales/domain/errors/saleNotFound.error';
 
 test('GetSaleUseCase - returns sale primitives when found', async () => {
-  const sale = Sale.create({ id: 'sale-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
+  const sale = Sale.create({ id: 'sale-1', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
   const repo: SaleRepository = {
     async save() {},
     async findById(id) {

@@ -47,7 +47,7 @@ export class SetSaleDeliveryDateUseCase {
         id: this.ids.next(),
         sellerId: sale.sellerId,
         customerId: sale.customerId,
-        captureDate: sale.captureDate,
+        businessDate: sale.businessDate,
         deliveryDate
       });
       for (const item of sale.items) {

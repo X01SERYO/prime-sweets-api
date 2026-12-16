@@ -9,7 +9,7 @@ test('SaleMapper round-trips a confirmed sale and rejects an unknown status', ()
   const sale = Sale.create({
     id: 's-1',
     sellerId: 'seller-1',
-    captureDate: '2026-11-14',
+    businessDate: '2026-11-14',
     customerId: 'c-1',
     deliveryDate: '2026-11-14'
   })
@@ -26,7 +26,7 @@ test('SaleMapper round-trips a confirmed sale and rejects an unknown status', ()
     .confirm('001', '2026-11-14');
 
   const entity = SaleMapper.toEntity(sale);
-  entity.captureDate = '2026-11-14';
+  entity.businessDate = '2026-11-14';
   entity.deliveryDate = '2026-11-14';
   const restored = SaleMapper.toDomain(entity);
 

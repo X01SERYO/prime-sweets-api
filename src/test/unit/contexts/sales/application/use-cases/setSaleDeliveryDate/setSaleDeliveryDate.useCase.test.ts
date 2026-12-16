@@ -49,7 +49,7 @@ test('SetSaleDeliveryDateUseCase - voids the current sale and creates another fo
       id: 's-1',
       sellerId: 'seller-1',
       customerId: 'c-1',
-      captureDate: '2026-11-04',
+      businessDate: '2026-11-04',
       deliveryDate: '2026-11-05'
     }).addItem(item())
   );
@@ -80,7 +80,7 @@ test('SetSaleDeliveryDateUseCase - a confirmed sale is voided with its invoice a
     id: 's-1',
     sellerId: 'seller-1',
     customerId: 'c-1',
-    captureDate: '2026-11-02',
+    businessDate: '2026-11-02',
     deliveryDate: '2026-11-05'
   })
     .addItem(item())
@@ -112,7 +112,7 @@ test('SetSaleDeliveryDateUseCase - same date does not save', async () => {
       id: 's-1',
       sellerId: 'seller-1',
       customerId: 'c-1',
-      captureDate: '2026-11-04',
+      businessDate: '2026-11-04',
       deliveryDate: '2026-11-05'
     })
   );
@@ -137,7 +137,7 @@ test('SetSaleDeliveryDateUseCase - rejects a voided sale and a date outside the 
     id: 's-1',
     sellerId: 'seller-1',
     customerId: 'c-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     deliveryDate: '2026-11-05',
     status: 'VOIDED'
   });
@@ -150,7 +150,7 @@ test('SetSaleDeliveryDateUseCase - rejects a voided sale and a date outside the 
         id: 's-2',
         sellerId: 'seller-1',
         customerId: 'c-1',
-        captureDate: '2026-11-04',
+        businessDate: '2026-11-04',
         deliveryDate: '2026-11-05'
       })
     ),
@@ -169,14 +169,14 @@ test('SetSaleDeliveryDateUseCase - continues the draft that already exists for t
     id: 'moving',
     sellerId: 'seller-1',
     customerId: 'c-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     deliveryDate: '2026-11-05'
   }).addItem(item());
   const existing = Sale.create({
     id: 'existing',
     sellerId: 'seller-1',
     customerId: 'c-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     deliveryDate: '2026-11-06'
   });
   let batch: Sale[] = [];

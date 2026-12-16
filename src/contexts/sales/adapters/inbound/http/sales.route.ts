@@ -11,13 +11,15 @@ function routeSaleResult<T>(result: Result<T>): Result<T> {
     if (!value || typeof value !== 'object' || !('items' in value) || !Array.isArray(value.items)) {
       return value;
     }
+    const sale = value as { items: unknown[] };
     return {
-      ...value,
-      items: value.items.map(item => {
-        if (!item || typeof item !== 'object' || !('unitPrice' in item)) {
+      ...sale,
+      items: sale.items.map(item => {
+        if (!item || typeof item !== 'object' || !('unitPrice' in item) || !('unitCost' in item)) {
           return item;
         }
-        const { unitPrice, unitCost, ...rest } = item;
+        const line = item as { unitPrice: unknown; unitCost: unknown };
+        const { unitPrice, unitCost, ...rest } = line;
         return { ...rest, wholesalePrice: unitPrice, wholesaleCost: unitCost };
       })
     };

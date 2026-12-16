@@ -360,7 +360,7 @@ AccountingSummary {                                -- pending Q2
 
 | Route | Change |
 |---|---|
-| `GET /sales`, `GET /sales/:id`, all Ruta writes | Only `channel = ROUTE`; a counter id returns `SALE_NOT_FOUND`. Same behavior. **Response JSON unchanged**: the HTTP mapper keeps `items[].wholesalePrice`, `wholesaleCost`, and `captureDate` (read from `unit_price`, `unit_cost`, `business_date`). `totalProfit`, `totalQuantity`, `invoiceNumber`, `invoiceBusinessDate` still returned (computed or read from `invoices`). |
+| `GET /sales`, `GET /sales/:id`, all Ruta writes | Only `channel = ROUTE`; a counter id returns `SALE_NOT_FOUND`. Same behavior. **Response JSON**: the HTTP mapper keeps `items[].wholesalePrice` and `wholesaleCost` (read from `unit_price` and `unit_cost`). The day is `businessDate`. `totalProfit`, `totalQuantity`, `invoiceNumber`, `invoiceBusinessDate` still returned (computed or read from `invoices`). |
 | `POST /sales/:id/confirm` | Allocates the number and inserts the `invoices` row in the same transaction. Same numbers. |
 | `GET /invoices`, `GET /invoices/:saleId` | Ruta only, as today. Read `invoices`. Response unchanged. |
 | `GET /load-sheets` | Filters `channel = ROUTE` explicitly. Output unchanged. |

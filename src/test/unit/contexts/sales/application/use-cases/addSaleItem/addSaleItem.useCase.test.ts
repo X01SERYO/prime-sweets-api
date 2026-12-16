@@ -10,7 +10,7 @@ import { ProductNotFoundForSaleError } from '@/contexts/sales/domain/errors/prod
 const ids = { next: () => `id-${Math.random()}` };
 
 test('AddSaleItemUseCase - adds item to draft sale successfully', async () => {
-  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
+  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
   let saved: Sale = sale;
 
   const repo: SaleRepository = {
@@ -74,7 +74,7 @@ test('AddSaleItemUseCase - fails if sale not found', async () => {
 });
 
 test('AddSaleItemUseCase - fails if product not found in catalog', async () => {
-  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
+  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
   const repo: SaleRepository = {
     async save() {},
     async findById() {

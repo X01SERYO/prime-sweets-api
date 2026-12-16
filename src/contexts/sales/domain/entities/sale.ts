@@ -15,7 +15,7 @@ export type SalePrimitives = {
   id: string;
   sellerId: string;
   customerId: string;
-  captureDate: string;
+  businessDate: string;
   deliveryDate: string;
   status: SaleStatus;
   invoiceNumber: string | null;
@@ -44,7 +44,7 @@ export class Sale {
     readonly id: string,
     readonly sellerId: string,
     readonly customerId: string,
-    readonly captureDate: string,
+    readonly businessDate: string,
     readonly createdAt: Date,
     private readonly state: SaleState
   ) {}
@@ -115,7 +115,7 @@ export class Sale {
       id: params.id,
       sellerId: params.sellerId,
       customerId: params.customerId,
-      captureDate: today,
+      businessDate: today,
       deliveryDate: assertDeliveryDateAllowed(params.deliveryDate, today)
     });
   }
@@ -124,7 +124,7 @@ export class Sale {
     id: string;
     sellerId: string;
     customerId: string;
-    captureDate: string;
+    businessDate: string;
     deliveryDate: string;
     status?: SaleStatus;
     invoiceNumber?: string | null;
@@ -149,7 +149,7 @@ export class Sale {
       throw new InvalidSaleError('Customer id cannot be empty');
     }
 
-    return new Sale(id, sellerId, customerId, normalizeBusinessDate(params.captureDate), params.createdAt ?? new Date(), {
+    return new Sale(id, sellerId, customerId, normalizeBusinessDate(params.businessDate), params.createdAt ?? new Date(), {
       deliveryDate: normalizeBusinessDate(params.deliveryDate),
       status: params.status ?? 'DRAFT',
       invoiceNumber: params.invoiceNumber ? params.invoiceNumber.trim() : null,
@@ -266,7 +266,7 @@ export class Sale {
       id: this.id,
       sellerId: this.sellerId,
       customerId: this.customerId,
-      captureDate: this.captureDate,
+      businessDate: this.businessDate,
       deliveryDate: this.state.deliveryDate,
       status: this.state.status,
       invoiceNumber: this.state.invoiceNumber,
@@ -291,7 +291,7 @@ export class Sale {
   }
 
   private with(changes: Partial<SaleState>): Sale {
-    return new Sale(this.id, this.sellerId, this.customerId, this.captureDate, this.createdAt, {
+    return new Sale(this.id, this.sellerId, this.customerId, this.businessDate, this.createdAt, {
       ...this.state,
       ...changes
     });

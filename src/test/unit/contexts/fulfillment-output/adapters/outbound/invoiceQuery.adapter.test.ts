@@ -23,7 +23,7 @@ function sale(params: {
   return Sale.create({
     id: params.id,
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: params.customerId,
     deliveryDate: '2026-10-31',
     status: params.status,

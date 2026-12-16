@@ -23,13 +23,13 @@ test('Sale aggregate - creates a draft sale with zero totals by default', () => 
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   });
 
   assert.equal(sale.id, 'sale-001');
   assert.equal(sale.sellerId, 'seller-1');
-  assert.equal(sale.captureDate, '2026-11-04');
+  assert.equal(sale.businessDate, '2026-11-04');
   assert.equal(sale.customerId, 'cust-50');
   assert.equal(sale.status, 'DRAFT');
   assert.equal(sale.isDraft(), true);
@@ -45,7 +45,7 @@ test('Sale aggregate - adds items and aggregates quantities, total amount, and p
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   });
 
@@ -66,7 +66,7 @@ test('Sale aggregate - same product with different names stays as separate lines
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   });
 
@@ -102,7 +102,7 @@ test('Sale aggregate - same product and same name accumulates quantity', () => {
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   });
 
@@ -136,7 +136,7 @@ test('Sale aggregate - updates item quantity and custom item name in draft', () 
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   }).addItem(createSampleItem('p-1', 2, 1000, 700));
 
@@ -153,7 +153,7 @@ test('Sale aggregate - removes item from draft', () => {
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   })
     .addItem(createSampleItem('p-1', 2, 1000, 700))
@@ -169,7 +169,7 @@ test('Sale aggregate - confirms draft sale, allocating invoice number', () => {
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   }).addItem(createSampleItem('p-1', 2, 1000, 700));
 
@@ -187,7 +187,7 @@ test('Sale aggregate - rejects confirmation if sale has no items', () => {
   const emptySale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   });
 
@@ -198,7 +198,7 @@ test('Sale aggregate - rejects confirmation if invoice number is missing or empt
   const sale = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   }).addItem(createSampleItem('p-1', 2, 1000, 700));
 
@@ -210,7 +210,7 @@ test('Sale aggregate - confirms only once', () => {
   const confirmed = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   })
     .addItem(createSampleItem('p-1', 2, 1000, 700))
@@ -223,7 +223,7 @@ test('Sale aggregate - a confirmed sale stays confirmed until it is reopened', (
   const confirmed = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   })
     .addItem(createSampleItem('p-1', 2, 1000, 700))
@@ -242,7 +242,7 @@ test('Sale aggregate - rejects any modifications once voided', () => {
   const confirmed = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   })
     .addItem(createSampleItem('p-1', 2, 1000, 700))
@@ -260,7 +260,7 @@ test('Sale aggregate - voids a confirmed sale logically without modifying items 
   const confirmed = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   })
     .addItem(createSampleItem('p-1', 2, 1000, 700))
@@ -287,7 +287,7 @@ test('Sale aggregate - start records the seller and the capture date, and reject
   });
 
   assert.equal(started.sellerId, 'seller-1');
-  assert.equal(started.captureDate, '2026-11-04');
+  assert.equal(started.businessDate, '2026-11-04');
   assert.equal(started.deliveryDate, '2026-11-08');
 
   assert.throws(
@@ -318,7 +318,7 @@ test('Sale aggregate - rejects voiding a draft', () => {
   const draft = Sale.create({
     id: 'sale-001',
     sellerId: 'seller-1',
-    captureDate: '2026-11-04',
+    businessDate: '2026-11-04',
     customerId: 'cust-50', deliveryDate: '2026-10-31'
   }).addItem(createSampleItem('p-1', 2, 1000, 700));
 

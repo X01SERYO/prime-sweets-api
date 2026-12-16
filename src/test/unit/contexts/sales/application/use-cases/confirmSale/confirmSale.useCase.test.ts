@@ -50,9 +50,9 @@ function repositoryWith(initial: Sale): SaleRepository {
 const calendar: BusinessCalendar = { today: () => '2026-11-04' };
 
 test('ConfirmSaleUseCase - numbers by delivery date and keeps the confirmation date', async () => {
-  const first = Sale.create({ id: 's-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-11-05' }).addItem(item('it-1'));
-  const second = Sale.create({ id: 's-2', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-2', deliveryDate: '2026-11-05' }).addItem(item('it-2'));
-  const third = Sale.create({ id: 's-3', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-3', deliveryDate: '2026-11-06' }).addItem(item('it-3'));
+  const first = Sale.create({ id: 's-1', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-11-05' }).addItem(item('it-1'));
+  const second = Sale.create({ id: 's-2', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-2', deliveryDate: '2026-11-05' }).addItem(item('it-2'));
+  const third = Sale.create({ id: 's-3', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-3', deliveryDate: '2026-11-06' }).addItem(item('it-3'));
   const sales = new Map<string, Sale>([
     [first.id, first],
     [second.id, second],
@@ -84,7 +84,7 @@ test('ConfirmSaleUseCase - numbers by delivery date and keeps the confirmation d
 });
 
 test('ConfirmSaleUseCase - fails if already confirmed', async () => {
-  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' }).addItem(item());
+  const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' }).addItem(item());
   const repo = repositoryWith(sale);
   const useCase = new ConfirmSaleUseCase(repo, calendar, dailyAllocator());
 
@@ -96,7 +96,7 @@ test('ConfirmSaleUseCase - fails if already confirmed', async () => {
 });
 
 test('ConfirmSaleUseCase - fails if sale has no items', async () => {
-  const emptySale = Sale.create({ id: 's-empty', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
+  const emptySale = Sale.create({ id: 's-empty', sellerId: 'seller-1', businessDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' });
   const repo = repositoryWith(emptySale);
   const useCase = new ConfirmSaleUseCase(repo, calendar, dailyAllocator());
   const result = await useCase.run({ saleId: 's-empty' });

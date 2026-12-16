@@ -42,7 +42,7 @@ test('DeleteSaleUseCase - removes a draft', async () => {
 
 test('DeleteSaleUseCase - rejects a voided sale', async () => {
   const voided = draft()
-    .addItem(SaleItem.create({ id: 'it-1', productId: 'p-1', itemName: 'Item 1', quantity: 1, wholesalePrice: 1000, wholesaleCost: 600 }))
+    .addItem(SaleItem.create({ id: 'it-1', productId: 'p-1', itemName: 'Item 1', quantity: 1, unitPrice: 1000, unitCost: 600 }))
     .confirm('001', '2026-11-04')
     .void();
   const { useCase, discarded } = setup(voided);
@@ -54,7 +54,7 @@ test('DeleteSaleUseCase - rejects a voided sale', async () => {
 
 test('DeleteSaleUseCase - rejects a confirmed sale and a missing sale', async () => {
   const confirmed = draft()
-    .addItem(SaleItem.create({ id: 'it-1', productId: 'p-1', itemName: 'Item 1', quantity: 1, wholesalePrice: 1000, wholesaleCost: 600 }))
+    .addItem(SaleItem.create({ id: 'it-1', productId: 'p-1', itemName: 'Item 1', quantity: 1, unitPrice: 1000, unitCost: 600 }))
     .confirm('001', '2026-11-04');
   const kept = await setup(confirmed).useCase.run({ saleId: 's-1' });
   const missing = await setup(null).useCase.run({ saleId: 'missing' });

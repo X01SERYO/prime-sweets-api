@@ -14,8 +14,8 @@ export class ConfirmedSaleItemsAdapter implements ConfirmedSaleItemsQuery {
         sale.items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
-          wholesaleCost: item.wholesaleCost,
-          wholesaleSalePrice: item.wholesalePrice,
+          wholesaleCost: item.unitCost,
+          wholesaleSalePrice: item.unitPrice,
           totalPrice: item.totalPrice,
           profit: item.profit
         }))

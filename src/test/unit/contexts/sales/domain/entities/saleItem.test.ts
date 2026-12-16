@@ -5,7 +5,7 @@ import { InvalidSaleError } from '@/contexts/sales/domain/errors/invalidSale.err
 import { InvalidQuantityError } from '@/contexts/sales/domain/errors/invalidQuantity.error';
 
 test('SaleItem entity - calculates totalPrice and profit accurately according to business formulas', () => {
-  // quantity: 10, wholesalePrice: 1500, wholesaleCost: 1000
+  // quantity: 10, unitPrice: 1500, unitCost: 1000
   // totalPrice = 10 * 1500 = 15000
   // profit = 15000 - (1000 * 10) = 5000
   const item = SaleItem.create({
@@ -13,16 +13,16 @@ test('SaleItem entity - calculates totalPrice and profit accurately according to
     productId: 'prod-100',
     itemName: 'Galletas Chocolate',
     quantity: 10,
-    wholesalePrice: 1500,
-    wholesaleCost: 1000
+    unitPrice: 1500,
+    unitCost: 1000
   });
 
   assert.equal(item.id, 'item-1');
   assert.equal(item.productId, 'prod-100');
   assert.equal(item.itemName, 'GALLETAS CHOCOLATE');
   assert.equal(item.quantity, 10);
-  assert.equal(item.wholesalePrice, 1500);
-  assert.equal(item.wholesaleCost, 1000);
+  assert.equal(item.unitPrice, 1500);
+  assert.equal(item.unitCost, 1000);
   assert.equal(item.totalPrice, 15000);
   assert.equal(item.profit, 5000);
 
@@ -37,8 +37,8 @@ test('SaleItem entity - updates quantity and recalculates totals', () => {
     productId: 'prod-100',
     itemName: 'Galletas Chocolate',
     quantity: 2,
-    wholesalePrice: 1500,
-    wholesaleCost: 1000
+    unitPrice: 1500,
+    unitCost: 1000
   });
 
   assert.equal(item.totalPrice, 3000);
@@ -56,8 +56,8 @@ test('SaleItem entity - updates transaction-time itemName', () => {
     productId: 'prod-100',
     itemName: 'Galletas Original',
     quantity: 1,
-    wholesalePrice: 1000,
-    wholesaleCost: 800
+    unitPrice: 1000,
+    unitCost: 800
   });
 
   const updated = item.updateItemName('Galletas Original edición especial');
@@ -74,8 +74,8 @@ test('SaleItem entity - accepts a decimal quantity and rejects zero or negative'
         productId: 'p1',
         itemName: 'Name',
         quantity: 0,
-        wholesalePrice: 100,
-        wholesaleCost: 50
+        unitPrice: 100,
+        unitCost: 50
       }),
     InvalidQuantityError
   );
@@ -87,8 +87,8 @@ test('SaleItem entity - accepts a decimal quantity and rejects zero or negative'
         productId: 'p1',
         itemName: 'Name',
         quantity: -5,
-        wholesalePrice: 100,
-        wholesaleCost: 50
+        unitPrice: 100,
+        unitCost: 50
       }),
     InvalidQuantityError
   );
@@ -98,8 +98,8 @@ test('SaleItem entity - accepts a decimal quantity and rejects zero or negative'
     productId: 'p1',
     itemName: 'Name',
     quantity: 1.5,
-    wholesalePrice: 100,
-    wholesaleCost: 50
+    unitPrice: 100,
+    unitCost: 50
   });
   assert.equal(decimal.quantity, 1.5);
   assert.equal(decimal.totalPrice, 150);
@@ -115,8 +115,8 @@ test('SaleItem entity - validates prices, costs and mandatory fields', () => {
         productId: 'p1',
         itemName: 'Name',
         quantity: 1,
-        wholesalePrice: 100,
-        wholesaleCost: 50
+        unitPrice: 100,
+        unitCost: 50
       }),
     InvalidSaleError
   );
@@ -128,8 +128,8 @@ test('SaleItem entity - validates prices, costs and mandatory fields', () => {
         productId: 'p1',
         itemName: '   ',
         quantity: 1,
-        wholesalePrice: 100,
-        wholesaleCost: 50
+        unitPrice: 100,
+        unitCost: 50
       }),
     InvalidSaleError
   );
@@ -141,8 +141,8 @@ test('SaleItem entity - validates prices, costs and mandatory fields', () => {
         productId: 'p1',
         itemName: 'Name',
         quantity: 1,
-        wholesalePrice: -10,
-        wholesaleCost: 50
+        unitPrice: -10,
+        unitCost: 50
       }),
     InvalidSaleError
   );
@@ -154,8 +154,8 @@ test('SaleItem entity - validates prices, costs and mandatory fields', () => {
         productId: 'p1',
         itemName: 'Name',
         quantity: 1,
-        wholesalePrice: 100,
-        wholesaleCost: -5
+        unitPrice: 100,
+        unitCost: -5
       }),
     InvalidSaleError
   );

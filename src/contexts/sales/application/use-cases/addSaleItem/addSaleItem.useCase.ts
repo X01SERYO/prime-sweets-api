@@ -47,8 +47,8 @@ export class AddSaleItemUseCase {
         catalogName: snapshot.name,
         itemName: dto.itemName?.trim() || snapshot.name,
         quantity: dto.quantity,
-        wholesalePrice: snapshot.wholesalePrice,
-        wholesaleCost: snapshot.wholesaleCost
+        unitPrice: snapshot.wholesalePrice,
+        unitCost: snapshot.wholesaleCost
       });
 
       const updatedSale = sale.addItem(saleItem);

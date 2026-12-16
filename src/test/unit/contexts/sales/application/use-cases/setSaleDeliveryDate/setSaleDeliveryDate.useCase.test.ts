@@ -20,8 +20,8 @@ function item() {
     productCode: 'COL001',
     itemName: 'Caja verde',
     quantity: 2,
-    wholesalePrice: 1000,
-    wholesaleCost: 600
+    unitPrice: 1000,
+    unitCost: 600
   });
 }
 

@@ -11,8 +11,8 @@ function item(id: string, productId: string, itemName: string, quantity: number)
     productId,
     itemName,
     quantity,
-    wholesalePrice: 1000,
-    wholesaleCost: 600
+    unitPrice: 1000,
+    unitCost: 600
   });
 }
 

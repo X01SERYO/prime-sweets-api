@@ -16,8 +16,8 @@ function sale(params: {
     productId: 'p-1',
     itemName: `Custom ${params.id}`,
     quantity: 2,
-    wholesalePrice: 1000,
-    wholesaleCost: 600
+    unitPrice: 1000,
+    unitCost: 600
   });
 
   return Sale.create({

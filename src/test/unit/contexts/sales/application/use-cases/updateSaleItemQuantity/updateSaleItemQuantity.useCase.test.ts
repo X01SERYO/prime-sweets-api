@@ -11,8 +11,8 @@ test('UpdateSaleItemQuantityUseCase - updates item quantity', async () => {
     productId: 'p-1',
     itemName: 'Item 1',
     quantity: 2,
-    wholesalePrice: 1000,
-    wholesaleCost: 600
+    unitPrice: 1000,
+    unitCost: 600
   });
   const sale = Sale.create({ id: 's-1', sellerId: 'seller-1', captureDate: '2026-11-04', customerId: 'c-1', deliveryDate: '2026-10-31' }).addItem(item);
 

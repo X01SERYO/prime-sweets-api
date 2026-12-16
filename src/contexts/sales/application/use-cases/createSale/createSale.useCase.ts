@@ -65,8 +65,8 @@ export class CreateSaleUseCase {
             catalogName: snapshot.name,
             itemName: itemDto.itemName?.trim() || snapshot.name,
             quantity: itemDto.quantity,
-            wholesalePrice: snapshot.wholesalePrice,
-            wholesaleCost: snapshot.wholesaleCost
+            unitPrice: snapshot.wholesalePrice,
+            unitCost: snapshot.wholesaleCost
           })
         );
       }

@@ -59,8 +59,8 @@ export class SetSaleDeliveryDateUseCase {
             catalogName: item.catalogName,
             itemName: item.itemName,
             quantity: item.quantity,
-            wholesalePrice: item.wholesalePrice,
-            wholesaleCost: item.wholesaleCost,
+            unitPrice: item.unitPrice,
+            unitCost: item.unitCost,
             createdAt: item.createdAt
           })
         );

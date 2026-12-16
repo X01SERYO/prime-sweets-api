@@ -14,8 +14,8 @@ function createSampleItem(productId = 'p-1', quantity = 2, price = 1000, cost = 
     productId,
     itemName: `Product ${productId}`,
     quantity,
-    wholesalePrice: price,
-    wholesaleCost: cost
+    unitPrice: price,
+    unitCost: cost
   });
 }
 
@@ -75,8 +75,8 @@ test('Sale aggregate - same product with different names stays as separate lines
     productId: 'p-1',
     itemName: 'Caja A verde',
     quantity: 2,
-    wholesalePrice: 1000,
-    wholesaleCost: 700,
+    unitPrice: 1000,
+    unitCost: 700,
     createdAt: new Date('2026-10-29T10:00:00.000Z')
   });
   const blue = SaleItem.create({
@@ -84,8 +84,8 @@ test('Sale aggregate - same product with different names stays as separate lines
     productId: 'p-1',
     itemName: 'Caja A azul',
     quantity: 3,
-    wholesalePrice: 1000,
-    wholesaleCost: 700,
+    unitPrice: 1000,
+    unitCost: 700,
     createdAt: new Date('2026-10-29T11:00:00.000Z')
   });
 
@@ -111,16 +111,16 @@ test('Sale aggregate - same product and same name accumulates quantity', () => {
     productId: 'p-1',
     itemName: 'Caja A verde',
     quantity: 1,
-    wholesalePrice: 1000,
-    wholesaleCost: 700
+    unitPrice: 1000,
+    unitCost: 700
   });
   const second = SaleItem.create({
     id: 'item-green-2',
     productId: 'p-1',
     itemName: 'caja a verde',
     quantity: 2,
-    wholesalePrice: 1000,
-    wholesaleCost: 700
+    unitPrice: 1000,
+    unitCost: 700
   });
 
   const updated = sale.addItem(first).addItem(second);

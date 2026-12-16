@@ -12,8 +12,8 @@ test('InvoiceSaleAdapter - projects the transaction-time item name and does not 
     productId: 'p-1',
     itemName: 'Custom label',
     quantity: 2,
-    wholesalePrice: 1000,
-    wholesaleCost: 600
+    unitPrice: 1000,
+    unitCost: 600
   });
   const sale = Sale.create({
     id: 's-1',

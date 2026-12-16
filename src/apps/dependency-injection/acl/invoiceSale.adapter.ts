@@ -22,7 +22,7 @@ export class InvoiceSaleAdapter implements InvoiceSaleQuery {
         productId: item.productId,
         itemName: item.itemName,
         quantity: item.quantity,
-        unitValue: item.wholesalePrice,
+        unitValue: item.unitPrice,
         totalValue: item.totalPrice
       }))
     };

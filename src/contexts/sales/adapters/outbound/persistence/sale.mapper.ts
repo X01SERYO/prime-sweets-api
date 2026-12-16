@@ -22,8 +22,8 @@ export class SaleMapper {
         catalogName: itemEntity.catalogName,
         itemName: itemEntity.itemName,
         quantity: Number(itemEntity.quantity),
-        wholesalePrice: Number(itemEntity.unitPrice),
-        wholesaleCost: itemEntity.unitCost == null ? 0 : Number(itemEntity.unitCost),
+        unitPrice: Number(itemEntity.unitPrice),
+        unitCost: itemEntity.unitCost == null ? 0 : Number(itemEntity.unitCost),
         createdAt: itemEntity.createdAt
       })
     );
@@ -59,7 +59,7 @@ export class SaleMapper {
     entity.invoiceNumber = primitives.invoiceNumber;
     entity.invoiceBusinessDate = primitives.invoiceBusinessDate;
     entity.totalAmount = primitives.totalAmount;
-    entity.totalCost = Math.round(primitives.items.reduce((sum, item) => sum + item.wholesaleCost * item.quantity, 0) * 100) / 100;
+    entity.totalCost = Math.round(primitives.items.reduce((sum, item) => sum + item.unitCost * item.quantity, 0) * 100) / 100;
     entity.totalProfit = primitives.totalProfit;
     entity.totalQuantity = primitives.totalQuantity;
     entity.confirmedAt = primitives.confirmedAt ? new Date(primitives.confirmedAt) : null;
@@ -75,8 +75,8 @@ export class SaleMapper {
       itemEntity.catalogName = item.catalogName;
       itemEntity.itemName = item.itemName;
       itemEntity.quantity = item.quantity;
-      itemEntity.unitPrice = item.wholesalePrice;
-      itemEntity.unitCost = item.wholesaleCost;
+      itemEntity.unitPrice = item.unitPrice;
+      itemEntity.unitCost = item.unitCost;
       itemEntity.totalPrice = item.totalPrice;
       itemEntity.profit = item.profit;
       itemEntity.createdAt = new Date(item.createdAt);

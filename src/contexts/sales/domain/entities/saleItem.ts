@@ -17,8 +17,8 @@ export type SaleItemPrimitives = {
   catalogName: string;
   itemName: string;
   quantity: number;
-  wholesalePrice: number;
-  wholesaleCost: number;
+  unitPrice: number;
+  unitCost: number;
   totalPrice: number;
   profit: number;
   createdAt: string;
@@ -32,8 +32,8 @@ export class SaleItem {
     private _itemName: string,
     private _catalogName: string,
     private _quantity: number,
-    readonly wholesalePrice: number,
-    readonly wholesaleCost: number,
+    readonly unitPrice: number,
+    readonly unitCost: number,
     readonly createdAt: Date
   ) {}
 
@@ -54,11 +54,11 @@ export class SaleItem {
   }
 
   get totalPrice(): number {
-    return Math.round(this._quantity * this.wholesalePrice * 100) / 100;
+    return Math.round(this._quantity * this.unitPrice * 100) / 100;
   }
 
   get profit(): number {
-    return Math.round((this.totalPrice - this.wholesaleCost * this._quantity) * 100) / 100;
+    return Math.round((this.totalPrice - this.unitCost * this._quantity) * 100) / 100;
   }
 
   static create(params: {
@@ -68,8 +68,8 @@ export class SaleItem {
     itemName: string;
     catalogName?: string;
     quantity: number;
-    wholesalePrice: number;
-    wholesaleCost: number;
+    unitPrice: number;
+    unitCost: number;
     createdAt?: Date;
   }): SaleItem {
     const trimmedId = params.id?.trim();
@@ -91,12 +91,12 @@ export class SaleItem {
       throw new InvalidQuantityError('Quantity must be greater than 0');
     }
 
-    if (typeof params.wholesalePrice !== 'number' || Number.isNaN(params.wholesalePrice) || params.wholesalePrice < 0) {
-      throw new InvalidSaleError('Wholesale price must be a number greater than or equal to 0');
+    if (typeof params.unitPrice !== 'number' || Number.isNaN(params.unitPrice) || params.unitPrice < 0) {
+      throw new InvalidSaleError('Unit price must be a number greater than or equal to 0');
     }
 
-    if (typeof params.wholesaleCost !== 'number' || Number.isNaN(params.wholesaleCost) || params.wholesaleCost < 0) {
-      throw new InvalidSaleError('Wholesale cost must be a number greater than or equal to 0');
+    if (typeof params.unitCost !== 'number' || Number.isNaN(params.unitCost) || params.unitCost < 0) {
+      throw new InvalidSaleError('Unit cost must be a number greater than or equal to 0');
     }
 
     const names = itemNames(params.catalogName?.trim() || trimmedItemName, trimmedItemName);
@@ -108,8 +108,8 @@ export class SaleItem {
       names.itemName,
       names.catalogName,
       params.quantity,
-      params.wholesalePrice,
-      params.wholesaleCost,
+      params.unitPrice,
+      params.unitCost,
       params.createdAt ?? new Date()
     );
   }
@@ -126,8 +126,8 @@ export class SaleItem {
       this._itemName,
       this._catalogName,
       newQuantity,
-      this.wholesalePrice,
-      this.wholesaleCost,
+      this.unitPrice,
+      this.unitCost,
       this.createdAt
     );
   }
@@ -146,8 +146,8 @@ export class SaleItem {
       names.itemName,
       names.catalogName,
       this._quantity,
-      this.wholesalePrice,
-      this.wholesaleCost,
+      this.unitPrice,
+      this.unitCost,
       this.createdAt
     );
   }
@@ -160,8 +160,8 @@ export class SaleItem {
       itemName: this._itemName,
       catalogName: this._catalogName,
       quantity: this._quantity,
-      wholesalePrice: this.wholesalePrice,
-      wholesaleCost: this.wholesaleCost,
+      unitPrice: this.unitPrice,
+      unitCost: this.unitCost,
       totalPrice: this.totalPrice,
       profit: this.profit,
       createdAt: this.createdAt.toISOString()

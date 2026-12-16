@@ -27,8 +27,8 @@ function item(id = 'it-1') {
     productId: 'p-1',
     itemName: 'Item 1',
     quantity: 2,
-    wholesalePrice: 1000,
-    wholesaleCost: 600
+    unitPrice: 1000,
+    unitCost: 600
   });
 }
 

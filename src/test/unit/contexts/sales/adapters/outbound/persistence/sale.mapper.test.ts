@@ -19,8 +19,8 @@ test('SaleMapper round-trips a confirmed sale and rejects an unknown status', ()
         productId: 'p-1',
         itemName: 'Soda',
         quantity: 2,
-        wholesalePrice: 1000,
-        wholesaleCost: 600
+        unitPrice: 1000,
+        unitCost: 600
       })
     )
     .confirm('001', '2026-11-14');

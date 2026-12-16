@@ -19,8 +19,8 @@ function sale(): Sale {
       productId: 'p-1',
       itemName: 'Soda',
       quantity: 1,
-      wholesalePrice: 1000,
-      wholesaleCost: 600
+      unitPrice: 1000,
+      unitCost: 600
     })
   );
 }

@@ -31,7 +31,7 @@ test('TypeOrmSessionStore issues a token, drops overflow, and expires a session'
   assert.equal(await store(0, null).find('missing'), null);
   assert.equal(await store(0, { expiresAt: new Date(Date.now() - 1000) }).find('old'), null);
 
-  const current = await store(0, { expiresAt: new Date(Date.now() + 60_000), token: 'live', userId: 'u1', email: user.email, displayName: user.displayName } as never).find('live');
+  const current = await store(0, { expiresAt: new Date(Date.now() + 60_000), token: 'live', userId: 'u1', user } as never).find('live');
   assert.equal(current?.user.email, user.email);
   await store(0, null).revoke('live');
 });

@@ -1,4 +1,5 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import { UserEntity } from './user.entity';
 
 @Entity('sessions')
 export class SessionEntity {
@@ -8,11 +9,9 @@ export class SessionEntity {
   @Column({ type: 'uuid', name: 'user_id' })
   userId!: string;
 
-  @Column({ type: 'varchar', length: 255 })
-  email!: string;
-
-  @Column({ type: 'varchar', length: 255, name: 'display_name' })
-  displayName!: string;
+  @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id' })
+  user!: UserEntity;
 
   @Column({ type: 'timestamptz', name: 'expires_at' })
   expiresAt!: Date;

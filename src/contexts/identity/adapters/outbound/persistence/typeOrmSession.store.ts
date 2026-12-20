@@ -31,8 +31,6 @@ export class TypeOrmSessionStore implements SessionStore {
         repo.create({
           token,
           userId: user.id,
-          email: user.email,
-          displayName: user.displayName,
           expiresAt
         })
       );
@@ -46,8 +44,8 @@ export class TypeOrmSessionStore implements SessionStore {
 
   async find(token: string): Promise<IssuedSession | null> {
     const repo = this.dataSource.getRepository(SessionEntity);
-    const session = await repo.findOne({ where: { token } });
-    if (!session) {
+    const session = await repo.findOne({ where: { token }, relations: ['user'] });
+    if (!session?.user) {
       return null;
     }
     if (session.expiresAt.getTime() <= Date.now()) {
@@ -59,8 +57,8 @@ export class TypeOrmSessionStore implements SessionStore {
       expiresAt: session.expiresAt.toISOString(),
       user: {
         id: session.userId,
-        email: session.email,
-        displayName: session.displayName
+        email: session.user.email,
+        displayName: session.user.displayName
       }
     };
   }

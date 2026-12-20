@@ -25,14 +25,14 @@ test('a purchase order round-trips and a dropped detail stays null', () => {
     createdAt
   );
 
-  const stored = PurchaseOrderMapper.toDomain(PurchaseOrderMapper.toEntity(order));
+  const stored = PurchaseOrderMapper.toDomain(PurchaseOrderMapper.toEntity(order), order.lines);
   assert.equal(stored.lines[0]?.itemName, 'CHOCOLATINA Fresa');
   assert.equal(stored.totalCost, 1601);
   assert.equal(stored.createdAt.toISOString(), createdAt.toISOString());
 
   order.dropLines();
-  const compacted = PurchaseOrderMapper.toEntity(order);
-  assert.equal(compacted.lines, null);
+  const compacted = PurchaseOrderMapper.toDomain(PurchaseOrderMapper.toEntity(order), null);
+  assert.equal(compacted.hasLines, false);
   assert.equal(compacted.totalCost, 1601);
 });
 

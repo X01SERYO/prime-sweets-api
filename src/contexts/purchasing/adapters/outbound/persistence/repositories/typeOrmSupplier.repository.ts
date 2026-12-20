@@ -4,7 +4,6 @@ import {
   SupplierListItem
 } from '@/contexts/purchasing/application/ports/outbound/supplier.repository';
 import { Supplier } from '@/contexts/purchasing/domain/entities/supplier';
-import { PurchaseOrderEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrder.entity';
 import { SupplierEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.entity';
 import { SupplierProductEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplierProduct.entity';
 import { SupplierMapper } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.mapper';
@@ -26,12 +25,16 @@ export class TypeOrmSupplierRepository implements SupplierRepository {
       .orderBy('supplier.name', 'ASC')
       .getRawMany<{ id: string; name: string; productCount: string }>();
 
-    const openOrders = await this.dataSource
-      .getRepository(PurchaseOrderEntity)
-      .createQueryBuilder('order')
-      .select(['order.id', 'order.supplierId'])
-      .where('order.lines IS NOT NULL')
-      .getMany();
+    const openOrders = await this.dataSource.query(
+      `
+      SELECT DISTINCT ON (purchase.supplier_id) purchase.id, purchase.supplier_id AS "supplierId"
+      FROM purchase_orders purchase
+      WHERE EXISTS (
+        SELECT 1 FROM purchase_order_lines line WHERE line.purchase_order_id = purchase.id
+      )
+      ORDER BY purchase.supplier_id, purchase.created_at DESC
+      `
+    ) as Array<{ id: string; supplierId: string }>;
     const latestBySupplier = new Map(openOrders.map(order => [order.supplierId, order.id]));
 
     return rows.map(row => ({

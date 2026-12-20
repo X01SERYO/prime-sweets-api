@@ -46,12 +46,6 @@ export class SaleEntity {
   @Column({ type: 'numeric', precision: 12, scale: 2, name: 'total_cost', default: 0 })
   totalCost!: number;
 
-  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'total_profit', default: 0 })
-  totalProfit!: number;
-
-  @Column({ type: 'numeric', precision: 14, scale: 3, name: 'total_quantity', default: 0 })
-  totalQuantity!: number;
-
   @Column({ type: 'timestamptz', name: 'confirmed_at', nullable: true })
   confirmedAt!: Date | null;
 

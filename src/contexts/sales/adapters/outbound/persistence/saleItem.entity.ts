@@ -41,12 +41,6 @@ export class SaleItemEntity {
   @Column({ type: 'numeric', precision: 12, scale: 2, name: 'unit_cost', nullable: true })
   unitCost!: number | null;
 
-  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'total_price', nullable: false })
-  totalPrice!: number;
-
-  @Column({ type: 'numeric', precision: 12, scale: 2, nullable: false })
-  profit!: number;
-
   @ManyToOne(() => SaleEntity, (sale) => sale.items, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'sale_id' })
   sale!: SaleEntity;

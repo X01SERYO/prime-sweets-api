@@ -69,8 +69,6 @@ export class SaleMapper {
       : null;
     entity.totalAmount = primitives.totalAmount;
     entity.totalCost = Math.round(primitives.items.reduce((sum, item) => sum + item.unitCost * item.quantity, 0) * 100) / 100;
-    entity.totalProfit = primitives.totalProfit;
-    entity.totalQuantity = primitives.totalQuantity;
     entity.confirmedAt = primitives.confirmedAt ? new Date(primitives.confirmedAt) : null;
     entity.voidedAt = primitives.voidedAt ? new Date(primitives.voidedAt) : null;
     entity.createdAt = new Date(primitives.createdAt);
@@ -86,8 +84,6 @@ export class SaleMapper {
       itemEntity.quantity = item.quantity;
       itemEntity.unitPrice = item.unitPrice;
       itemEntity.unitCost = item.unitCost;
-      itemEntity.totalPrice = item.totalPrice;
-      itemEntity.profit = item.profit;
       itemEntity.createdAt = new Date(item.createdAt);
       return itemEntity;
     });

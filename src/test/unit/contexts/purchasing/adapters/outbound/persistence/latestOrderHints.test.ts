@@ -45,4 +45,12 @@ test('last quantity and variant quantities come from the latest order lines', ()
   assert.equal(omitted?.previousQuantity, 8);
   assert.equal(omitted?.lastItemName, 'AME002');
   assert.equal(omitted?.items[0]?.lastQuantity, null);
+
+  const withPrevious = withLatestOrderHints(
+    supplier,
+    [{ productId: 'prod-1', itemName: 'CHOCOLATINA menta', quantity: 4, unitCost: 10 }],
+    [{ productId: 'prod-1', itemName: 'CHOCOLATINA menta', quantity: 9, unitCost: 10 }]
+  );
+  assert.equal(withPrevious.products.find(link => link.productId === 'prod-1')?.previousQuantity, 9);
+  assert.equal(withPrevious.products.find(link => link.productId === 'prod-2')?.previousQuantity, null);
 });

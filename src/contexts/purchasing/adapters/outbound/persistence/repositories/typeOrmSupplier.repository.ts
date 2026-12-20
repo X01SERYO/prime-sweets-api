@@ -56,10 +56,29 @@ export class TypeOrmSupplierRepository implements SupplierRepository {
     }
     const products = await this.dataSource.getRepository(SupplierProductEntity).find({ where: { supplierId: id } });
     const supplier = SupplierMapper.toDomain(entity, products);
-    return withLatestOrderHints(supplier, await this.latestLines(id));
+    const detailed = await this.detailedOrderIds(id);
+    const previousLines = detailed[1] ? await this.linesOf(detailed[1]) : null;
+    return withLatestOrderHints(supplier, detailed[0] ? await this.linesOf(detailed[0]) : [], previousLines);
   }
 
-  private async latestLines(supplierId: string): Promise<LatestOrderLine[]> {
+  private async detailedOrderIds(supplierId: string): Promise<string[]> {
+    const rows = await this.dataSource.query(
+      `
+      SELECT purchase.id
+      FROM purchase_orders purchase
+      WHERE purchase.supplier_id = $1
+        AND EXISTS (
+          SELECT 1 FROM purchase_order_lines line WHERE line.purchase_order_id = purchase.id
+        )
+      ORDER BY purchase.created_at DESC, purchase.id DESC
+      LIMIT 2
+      `,
+      [supplierId]
+    ) as Array<{ id: string }>;
+    return rows.map(row => row.id);
+  }
+
+  private async linesOf(orderId: string): Promise<LatestOrderLine[]> {
     const rows = await this.dataSource.query(
       `
       SELECT line.product_id AS "productId",
@@ -67,18 +86,9 @@ export class TypeOrmSupplierRepository implements SupplierRepository {
              line.quantity AS quantity,
              line.unit_cost AS "unitCost"
       FROM purchase_order_lines line
-      WHERE line.purchase_order_id = (
-        SELECT purchase.id
-        FROM purchase_orders purchase
-        WHERE purchase.supplier_id = $1
-          AND EXISTS (
-            SELECT 1 FROM purchase_order_lines open_line WHERE open_line.purchase_order_id = purchase.id
-          )
-        ORDER BY purchase.created_at DESC
-        LIMIT 1
-      )
+      WHERE line.purchase_order_id = $1
       `,
-      [supplierId]
+      [orderId]
     ) as Array<{ productId: string; itemName: string; quantity: number; unitCost: string | number | null }>;
     return rows.map(row => ({
       productId: row.productId,

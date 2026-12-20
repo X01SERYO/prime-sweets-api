@@ -8,6 +8,10 @@ import { PurchaseOrder, PurchaseOrderPrimitives } from '@/contexts/purchasing/do
 import { ProductNotLinkedError } from '@/contexts/purchasing/domain/errors/productNotLinked.error';
 import { ProductWithoutCostError } from '@/contexts/purchasing/domain/errors/productWithoutCost.error';
 import { SupplierNotFoundError } from '@/contexts/purchasing/domain/errors/supplierNotFound.error';
+import {
+  PurchaseOrderStockDto,
+  resolvePurchaseStock
+} from '@/contexts/purchasing/application/resolvePurchaseStock';
 
 export type CreatePurchaseOrderLineDto = {
   productId: string;
@@ -26,7 +30,8 @@ export class CreatePurchaseOrderUseCase {
   async run(
     supplierId: string,
     lines: CreatePurchaseOrderLineDto[],
-    assortment: { productId: string; itemName: string }[] = []
+    assortment: { productId: string; itemName: string }[] = [],
+    stock: PurchaseOrderStockDto[] = []
   ): Promise<Result<PurchaseOrderPrimitives>> {
     const supplier = await this.suppliers.findById(supplierId);
     if (!supplier) {
@@ -36,6 +41,10 @@ export class CreatePurchaseOrderUseCase {
     const missingLink = lines.find(line => !linked.has(line.productId));
     if (missingLink) {
       return Result.fail(new ProductNotLinkedError(missingLink.productId));
+    }
+    const resolvedStock = await resolvePurchaseStock(stock, linked, this.products);
+    if (!resolvedStock.isSuccess) {
+      return Result.fail(resolvedStock.error!);
     }
     const catalog = await this.products.findMany(lines.map(line => line.productId));
     const byId = new Map(catalog.map(product => [product.productId, product]));
@@ -56,8 +65,11 @@ export class CreatePurchaseOrderUseCase {
       });
     }
     try {
-      const order = PurchaseOrder.create(this.ids.next(), supplierId, snapshots, new Date());
-      supplier.rememberItems(assortment);
+      const order = PurchaseOrder.create(this.ids.next(), supplierId, snapshots, new Date(), resolvedStock.value ?? []);
+      supplier.rememberItems([
+        ...assortment,
+        ...order.stock.map(entry => ({ productId: entry.productId, itemName: entry.itemName }))
+      ]);
       supplier.applySavedLines(order.lines);
       await this.orders.save(order, supplier);
       return Result.ok(order.toPrimitives());

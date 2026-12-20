@@ -19,6 +19,7 @@ import { SupplierEntity } from '@/contexts/purchasing/adapters/outbound/persiste
 import { SupplierProductEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplierProduct.entity';
 import { PurchaseOrderEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrder.entity';
 import { PurchaseOrderLineEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrderLine.entity';
+import { PurchaseOrderStockEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrderStock.entity';
 
 export function createTypeOrmOptions(connectionString?: string): DataSourceOptions {
   const database = connectionString ? postgresFromConnectionString(connectionString) : getAppConfig().db;
@@ -49,7 +50,8 @@ export function createTypeOrmOptions(connectionString?: string): DataSourceOptio
       SupplierEntity,
       SupplierProductEntity,
       PurchaseOrderEntity,
-      PurchaseOrderLineEntity
+      PurchaseOrderLineEntity,
+      PurchaseOrderStockEntity
     ],
     migrations: [path.join(__dirname, 'migrations', '*.{ts,js}')],
     synchronize: false

@@ -1,4 +1,5 @@
 import { Result } from '@/shared/application/result/result';
+import { PurchaseOrderRepository } from '@/contexts/purchasing/application/ports/outbound/purchaseOrder.repository';
 import { PurchaseProductReader } from '@/contexts/purchasing/application/ports/outbound/purchaseProductReader.port';
 import { SupplierRepository } from '@/contexts/purchasing/application/ports/outbound/supplier.repository';
 import { SupplierView, toSupplierView } from '@/contexts/purchasing/application/supplierView';
@@ -8,7 +9,8 @@ import { SupplierNotFoundError } from '@/contexts/purchasing/domain/errors/suppl
 export class SetSupplierProductsUseCase {
   constructor(
     private readonly suppliers: SupplierRepository,
-    private readonly products: PurchaseProductReader
+    private readonly products: PurchaseProductReader,
+    private readonly orders: PurchaseOrderRepository
   ) {}
 
   async run(id: string, productIds: string[]): Promise<Result<SupplierView>> {
@@ -33,6 +35,7 @@ export class SetSupplierProductsUseCase {
       supplier.linkProduct(productId);
     }
     await this.suppliers.save(supplier);
-    return Result.ok(toSupplierView(supplier, catalog));
+    const stock = await this.orders.stockHints(id);
+    return Result.ok(toSupplierView(supplier, catalog, stock));
   }
 }

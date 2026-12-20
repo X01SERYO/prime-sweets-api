@@ -4,10 +4,12 @@ import {
   PurchaseOrderHeader,
   PurchaseOrderRepository
 } from '@/contexts/purchasing/application/ports/outbound/purchaseOrder.repository';
-import { PurchaseOrder, PurchaseOrderLine } from '@/contexts/purchasing/domain/entities/purchaseOrder';
+import { SupplierStockHint } from '@/contexts/purchasing/application/supplierStock';
+import { PurchaseOrder, PurchaseOrderLine, PurchaseOrderStock } from '@/contexts/purchasing/domain/entities/purchaseOrder';
 import { Supplier } from '@/contexts/purchasing/domain/entities/supplier';
 import { PurchaseOrderEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrder.entity';
 import { PurchaseOrderLineEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrderLine.entity';
+import { PurchaseOrderStockEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrderStock.entity';
 import { PurchaseOrderMapper } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrder.mapper';
 import { SupplierEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.entity';
 import { replaceSupplierProducts } from '@/contexts/purchasing/adapters/outbound/persistence/replaceSupplierProducts';
@@ -17,18 +19,11 @@ export class TypeOrmPurchaseOrderRepository implements PurchaseOrderRepository {
 
   async save(order: PurchaseOrder, supplier: Supplier): Promise<void> {
     await this.dataSource.transaction(async manager => {
-      await manager.query(
-        `
-        DELETE FROM purchase_order_lines
-        WHERE purchase_order_id IN (
-          SELECT id FROM purchase_orders WHERE supplier_id = $1
-        )
-        `,
-        [order.supplierId]
-      );
       await manager.getRepository(PurchaseOrderEntity).insert(PurchaseOrderMapper.toEntity(order));
       await this.insertLines(manager, order);
+      await this.replaceStock(manager, order);
       await replaceSupplierProducts(manager, supplier);
+      await this.compactOlderOrders(manager, order.supplierId);
     });
   }
 
@@ -40,6 +35,7 @@ export class TypeOrmPurchaseOrderRepository implements PurchaseOrderRepository {
       });
       await manager.getRepository(PurchaseOrderLineEntity).delete({ purchaseOrderId: order.id });
       await this.insertLines(manager, order);
+      await this.replaceStock(manager, order);
       await replaceSupplierProducts(manager, supplier);
     });
   }
@@ -49,8 +45,56 @@ export class TypeOrmPurchaseOrderRepository implements PurchaseOrderRepository {
     if (!entity) {
       return null;
     }
-    const lines = await this.loadLines(this.dataSource.manager, id);
-    return PurchaseOrderMapper.toDomain(entity, lines);
+    const latest = await this.isLatestOrder(entity.supplierId, entity.id);
+    const lines = latest ? await this.loadLines(this.dataSource.manager, id) : null;
+    const stock = latest ? await this.loadStock(this.dataSource.manager, id) : [];
+    return PurchaseOrderMapper.toDomain(entity, lines, stock);
+  }
+
+  async stockHints(supplierId: string): Promise<SupplierStockHint[]> {
+    const orders = await this.dataSource.query(
+      `
+      SELECT id
+      FROM purchase_orders
+      WHERE supplier_id = $1
+      ORDER BY created_at DESC, id DESC
+      LIMIT 2
+      `,
+      [supplierId]
+    ) as Array<{ id: string }>;
+    const latestId = orders[0]?.id;
+    const previousId = orders[1]?.id;
+    if (!latestId) {
+      return [];
+    }
+    const rows = await this.dataSource.query(
+      `
+      SELECT purchase_order_id AS "orderId", product_id AS "productId", item_name AS "itemName", quantity
+      FROM purchase_order_stock
+      WHERE purchase_order_id = ANY($1::uuid[])
+      `,
+      [[latestId, previousId].filter(Boolean)]
+    ) as Array<{ orderId: string; productId: string; itemName: string; quantity: number }>;
+
+    const hints = new Map<string, SupplierStockHint>();
+    for (const row of rows) {
+      const key = `${row.productId}:${row.itemName.toLocaleLowerCase('es-CO')}`;
+      const current = hints.get(key) ?? {
+        productId: row.productId,
+        itemName: row.itemName,
+        lastStockQuantity: null,
+        previousStockQuantity: null
+      };
+      if (row.orderId === latestId) {
+        current.lastStockQuantity = Number(row.quantity);
+        current.itemName = row.itemName;
+      }
+      if (row.orderId === previousId) {
+        current.previousStockQuantity = Number(row.quantity);
+      }
+      hints.set(key, current);
+    }
+    return [...hints.values()];
   }
 
   async list(
@@ -66,7 +110,7 @@ export class TypeOrmPurchaseOrderRepository implements PurchaseOrderRepository {
     });
     const supplier = await this.dataSource.getRepository(SupplierEntity).findOne({ where: { id: supplierId } });
     const supplierName = supplier?.name.toLocaleUpperCase('es-CO') ?? '';
-    const openIds = await this.openOrderIds(entities.map(entity => entity.id));
+    const latestId = await this.latestOrderId(supplierId);
     return {
       total,
       items: entities.map(entity => ({
@@ -76,7 +120,7 @@ export class TypeOrmPurchaseOrderRepository implements PurchaseOrderRepository {
         createdAt: entity.createdAt,
         lineCount: entity.lineCount,
         totalCost: Number(entity.totalCost),
-        hasLines: openIds.has(entity.id)
+        hasLines: entity.id === latestId
       }))
     };
   }
@@ -95,6 +139,48 @@ export class TypeOrmPurchaseOrderRepository implements PurchaseOrderRepository {
         unitCost: line.unitCost
       }))
     );
+  }
+
+  private async replaceStock(manager: EntityManager, order: PurchaseOrder): Promise<void> {
+    await manager.getRepository(PurchaseOrderStockEntity).delete({ purchaseOrderId: order.id });
+    if (order.stock.length === 0) {
+      return;
+    }
+    await manager.getRepository(PurchaseOrderStockEntity).insert(
+      order.stock.map(entry => ({
+        purchaseOrderId: order.id,
+        productId: entry.productId,
+        itemName: entry.itemName,
+        quantity: entry.quantity
+      }))
+    );
+  }
+
+  private async loadStock(manager: EntityManager, orderId: string): Promise<PurchaseOrderStock[]> {
+    const rows = await manager.query(
+      `
+      SELECT stock.product_id AS "productId",
+             COALESCE(product.code, '') AS "productCode",
+             COALESCE(brand.name, '') AS "brandName",
+             COALESCE(product.name, stock.item_name) AS "productName",
+             stock.item_name AS "itemName",
+             stock.quantity AS quantity
+      FROM purchase_order_stock stock
+      JOIN products product ON product.id = stock.product_id
+      LEFT JOIN brands brand ON brand.id = product.brand_id
+      WHERE stock.purchase_order_id = $1
+      ORDER BY stock.item_name
+      `,
+      [orderId]
+    ) as Array<PurchaseOrderStock>;
+    return rows.map(row => ({
+      productId: row.productId,
+      productCode: row.productCode,
+      brandName: row.brandName,
+      productName: row.productName,
+      itemName: row.itemName,
+      quantity: Number(row.quantity)
+    }));
   }
 
   private async loadLines(manager: EntityManager, orderId: string): Promise<PurchaseOrderLine[] | null> {
@@ -129,14 +215,55 @@ export class TypeOrmPurchaseOrderRepository implements PurchaseOrderRepository {
     }));
   }
 
-  private async openOrderIds(orderIds: string[]): Promise<Set<string>> {
-    if (orderIds.length === 0) {
-      return new Set();
-    }
-    const rows = await this.dataSource.query(
-      `SELECT DISTINCT purchase_order_id AS id FROM purchase_order_lines WHERE purchase_order_id = ANY($1::uuid[])`,
-      [orderIds]
+  private async compactOlderOrders(manager: EntityManager, supplierId: string): Promise<void> {
+    const kept = await manager.query(
+      `
+      SELECT id
+      FROM purchase_orders
+      WHERE supplier_id = $1
+      ORDER BY created_at DESC, id DESC
+      LIMIT 3
+      `,
+      [supplierId]
     ) as Array<{ id: string }>;
-    return new Set(rows.map(row => row.id));
+    const keptIds = kept.map(row => row.id);
+    await manager.query(
+      `
+      DELETE FROM purchase_order_lines
+      WHERE purchase_order_id IN (
+        SELECT id FROM purchase_orders WHERE supplier_id = $1
+      )
+        AND NOT (purchase_order_id = ANY($2::uuid[]))
+      `,
+      [supplierId, keptIds]
+    );
+    await manager.query(
+      `
+      DELETE FROM purchase_order_stock
+      WHERE purchase_order_id IN (
+        SELECT id FROM purchase_orders WHERE supplier_id = $1
+      )
+        AND NOT (purchase_order_id = ANY($2::uuid[]))
+      `,
+      [supplierId, keptIds]
+    );
+  }
+
+  private async isLatestOrder(supplierId: string, orderId: string): Promise<boolean> {
+    return (await this.latestOrderId(supplierId)) === orderId;
+  }
+
+  private async latestOrderId(supplierId: string): Promise<string | null> {
+    const rows = await this.dataSource.query(
+      `
+      SELECT id
+      FROM purchase_orders
+      WHERE supplier_id = $1
+      ORDER BY created_at DESC, id DESC
+      LIMIT 1
+      `,
+      [supplierId]
+    ) as Array<{ id: string }>;
+    return rows[0]?.id ?? null;
   }
 }

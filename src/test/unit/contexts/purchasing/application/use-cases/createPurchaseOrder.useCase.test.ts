@@ -45,6 +45,9 @@ test('saving an order snapshots the catalog cost and the extra name, and stores 
     },
     async list() {
       return { items: [], total: 0 };
+    },
+    async stockHints() {
+      return [];
     }
   };
 
@@ -87,6 +90,9 @@ test('a product that is not linked and a product without cost are rejected', asy
     },
     async list() {
       return { items: [], total: 0 };
+    },
+    async stockHints() {
+      return [];
     }
   };
   const useCase = new CreatePurchaseOrderUseCase(suppliers, orders, catalog, { next: () => 'po-1' });

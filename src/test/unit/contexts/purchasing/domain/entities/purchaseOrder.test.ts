@@ -5,6 +5,7 @@ import { Supplier } from '@/contexts/purchasing/domain/entities/supplier';
 import { InvalidPurchaseQuantityError } from '@/contexts/purchasing/domain/errors/invalidPurchaseQuantity.error';
 import { ProductWithoutCostError } from '@/contexts/purchasing/domain/errors/productWithoutCost.error';
 import { PurchaseLineNameInvalidError } from '@/contexts/purchasing/domain/errors/purchaseLineNameInvalid.error';
+import { PurchaseStockInvalidError } from '@/contexts/purchasing/domain/errors/purchaseStockInvalid.error';
 import { PurchaseOrderEmptyError } from '@/contexts/purchasing/domain/errors/purchaseOrderEmpty.error';
 import { SupplierNameInvalidError } from '@/contexts/purchasing/domain/errors/supplierNameInvalid.error';
 
@@ -140,5 +141,72 @@ test('an empty order, a bad quantity, a missing cost, and a blank name are rejec
   assert.throws(
     () => PurchaseOrder.create('po-1', 'sup-1', [{ ...chocolate, catalogName: '  ', itemName: '  ' }], createdAt),
     PurchaseLineNameInvalidError
+  );
+});
+
+test('stock keeps a variant that was not ordered and rejects a repeated or negative count', () => {
+  const order = PurchaseOrder.create('po-1', 'sup-1', [chocolate], createdAt, [
+    {
+      productId: 'prod-1',
+      productCode: 'A12',
+      brandName: 'Jet',
+      productName: 'Chocolatina',
+      itemName: 'Chocolatina menta',
+      quantity: 0
+    }
+  ]);
+  assert.equal(order.stock[0]?.itemName, 'CHOCOLATINA Menta');
+  assert.equal(order.stock[0]?.quantity, 0);
+  assert.equal(order.lines.length, 1);
+
+  assert.throws(
+    () =>
+      PurchaseOrder.create('po-2', 'sup-1', [chocolate], createdAt, [
+        {
+          productId: 'prod-1',
+          productCode: 'A12',
+          brandName: 'Jet',
+          productName: 'Chocolatina',
+          itemName: 'Chocolatina',
+          quantity: -1
+        }
+      ]),
+    PurchaseStockInvalidError
+  );
+  assert.throws(
+    () =>
+      PurchaseOrder.create('po-3', 'sup-1', [chocolate], createdAt, [
+        {
+          productId: 'prod-1',
+          productCode: 'A12',
+          brandName: 'Jet',
+          productName: 'Chocolatina',
+          itemName: 'Chocolatina',
+          quantity: 1.5
+        }
+      ]),
+    PurchaseStockInvalidError
+  );
+  assert.throws(
+    () =>
+      PurchaseOrder.create('po-4', 'sup-1', [chocolate], createdAt, [
+        {
+          productId: 'prod-1',
+          productCode: 'A12',
+          brandName: 'Jet',
+          productName: 'Chocolatina',
+          itemName: 'Chocolatina fresa',
+          quantity: 2
+        },
+        {
+          productId: 'prod-1',
+          productCode: 'A12',
+          brandName: 'Jet',
+          productName: 'Chocolatina',
+          itemName: 'Chocolatina fresa',
+          quantity: 3
+        }
+      ]),
+    PurchaseStockInvalidError
   );
 });

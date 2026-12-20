@@ -1,4 +1,4 @@
-import { PurchaseOrder, PurchaseOrderLine } from '@/contexts/purchasing/domain/entities/purchaseOrder';
+import { PurchaseOrder, PurchaseOrderLine, PurchaseOrderStock } from '@/contexts/purchasing/domain/entities/purchaseOrder';
 import { PurchaseOrderEntity } from './purchaseOrder.entity';
 
 export class PurchaseOrderMapper {
@@ -12,11 +12,16 @@ export class PurchaseOrderMapper {
     return entity;
   }
 
-  static toDomain(entity: PurchaseOrderEntity, lines: PurchaseOrderLine[] | null): PurchaseOrder {
+  static toDomain(
+    entity: PurchaseOrderEntity,
+    lines: PurchaseOrderLine[] | null,
+    stock: PurchaseOrderStock[] = []
+  ): PurchaseOrder {
     return PurchaseOrder.rehydrate({
       id: entity.id,
       supplierId: entity.supplierId,
       lines,
+      stock,
       lineCount: entity.lineCount,
       totalCost: Number(entity.totalCost),
       createdAt: entity.createdAt

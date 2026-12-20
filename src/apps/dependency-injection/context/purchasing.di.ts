@@ -43,12 +43,14 @@ export function registerPurchasingDependencies(container: ContainerBuilder): voi
   container
     .register('purchasing.application.get_supplier_use_case', GetSupplierUseCase)
     .addArgument(suppliersRef)
-    .addArgument(productsRef);
+    .addArgument(productsRef)
+    .addArgument(ordersRef);
 
   container
     .register('purchasing.application.set_supplier_products_use_case', SetSupplierProductsUseCase)
     .addArgument(suppliersRef)
-    .addArgument(productsRef);
+    .addArgument(productsRef)
+    .addArgument(ordersRef);
 
   container
     .register('purchasing.application.create_purchase_order_use_case', CreatePurchaseOrderUseCase)

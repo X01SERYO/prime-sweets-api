@@ -3,6 +3,7 @@ import { ProductWithoutCostError } from '@/contexts/purchasing/domain/errors/pro
 import { PurchaseLineNameInvalidError } from '@/contexts/purchasing/domain/errors/purchaseLineNameInvalid.error';
 import { PurchaseOrderEmptyError } from '@/contexts/purchasing/domain/errors/purchaseOrderEmpty.error';
 import { PurchaseOrderNotEditableError } from '@/contexts/purchasing/domain/errors/purchaseOrderNotEditable.error';
+import { PurchaseStockInvalidError } from '@/contexts/purchasing/domain/errors/purchaseStockInvalid.error';
 import { itemNames } from '@/shared/domain/itemName';
 
 export type PurchaseOrderLine = {
@@ -15,10 +16,20 @@ export type PurchaseOrderLine = {
   quantity: number;
 };
 
+export type PurchaseOrderStock = {
+  productId: string;
+  productCode: string;
+  brandName: string;
+  productName: string;
+  itemName: string;
+  quantity: number;
+};
+
 export type PurchaseOrderPrimitives = {
   id: string;
   supplierId: string;
   lines: PurchaseOrderLine[];
+  stock: PurchaseOrderStock[];
   lineCount: number;
   totalCost: number;
   createdAt: string;
@@ -29,6 +40,7 @@ export class PurchaseOrder {
     readonly id: string,
     readonly supplierId: string,
     private _lines: PurchaseOrderLine[] | null,
+    private _stock: PurchaseOrderStock[],
     private _lineCount: number,
     private _totalCost: number,
     readonly createdAt: Date
@@ -36,6 +48,10 @@ export class PurchaseOrder {
 
   get lines(): PurchaseOrderLine[] {
     return this._lines ? this._lines.map(line => ({ ...line })) : [];
+  }
+
+  get stock(): PurchaseOrderStock[] {
+    return this._stock.map(entry => ({ ...entry }));
   }
 
   get hasLines(): boolean {
@@ -50,16 +66,23 @@ export class PurchaseOrder {
     return this._totalCost;
   }
 
-  static create(id: string, supplierId: string, lines: PurchaseOrderLine[], createdAt: Date): PurchaseOrder {
+  static create(
+    id: string,
+    supplierId: string,
+    lines: PurchaseOrderLine[],
+    createdAt: Date,
+    stock: PurchaseOrderStock[] = []
+  ): PurchaseOrder {
     const normalized = normalizeLines(lines);
     const totalCost = roundMoney(normalized.reduce((sum, line) => sum + lineCost(line), 0));
-    return new PurchaseOrder(id, supplierId, normalized, normalized.length, totalCost, createdAt);
+    return new PurchaseOrder(id, supplierId, normalized, normalizeStock(stock), normalized.length, totalCost, createdAt);
   }
 
   static rehydrate(params: {
     id: string;
     supplierId: string;
     lines: PurchaseOrderLine[] | null;
+    stock?: PurchaseOrderStock[];
     lineCount: number;
     totalCost: number;
     createdAt: Date;
@@ -68,6 +91,7 @@ export class PurchaseOrder {
       params.id,
       params.supplierId,
       params.lines ? params.lines.map(line => ({ ...line })) : null,
+      (params.stock ?? []).map(entry => ({ ...entry })),
       params.lineCount,
       params.totalCost,
       params.createdAt
@@ -88,11 +112,19 @@ export class PurchaseOrder {
     this._totalCost = roundMoney(normalized.reduce((sum, line) => sum + lineCost(line), 0));
   }
 
+  replaceStock(stock: PurchaseOrderStock[]): void {
+    if (!this.hasLines) {
+      throw new PurchaseOrderNotEditableError();
+    }
+    this._stock = normalizeStock(stock);
+  }
+
   toPrimitives(): PurchaseOrderPrimitives {
     return {
       id: this.id,
       supplierId: this.supplierId,
       lines: this.lines,
+      stock: this.stock,
       lineCount: this._lineCount,
       totalCost: this._totalCost,
       createdAt: this.createdAt.toISOString()
@@ -132,6 +164,26 @@ function normalizeLines(lines: PurchaseOrderLine[]): PurchaseOrderLine[] {
     }
   }
   return merged;
+}
+
+function normalizeStock(stock: PurchaseOrderStock[]): PurchaseOrderStock[] {
+  const normalized: PurchaseOrderStock[] = [];
+  for (const entry of stock) {
+    if (!Number.isInteger(entry.quantity) || entry.quantity < 0) {
+      throw new PurchaseStockInvalidError();
+    }
+    const names = itemNames(entry.productName, entry.itemName.trim() || entry.productName);
+    if (!names.catalogName) {
+      throw new PurchaseStockInvalidError();
+    }
+    const item = { ...entry, productName: names.catalogName, itemName: names.itemName };
+    const key = `${item.productId}:${item.itemName.toLocaleLowerCase('es-CO')}`;
+    if (normalized.some(existing => `${existing.productId}:${existing.itemName.toLocaleLowerCase('es-CO')}` === key)) {
+      throw new PurchaseStockInvalidError();
+    }
+    normalized.push(item);
+  }
+  return normalized;
 }
 
 function roundMoney(value: number): number {

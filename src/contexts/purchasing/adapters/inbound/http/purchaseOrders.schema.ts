@@ -17,6 +17,15 @@ export const createPurchaseOrderSchema = {
           itemName: z.string().trim().min(1)
         })
       )
+      .optional(),
+    stock: z
+      .array(
+        z.object({
+          productId: z.string().uuid(),
+          quantity: z.number(),
+          itemName: z.string().trim().min(1).optional()
+        })
+      )
       .optional()
   })
 };
@@ -46,6 +55,15 @@ export const updatePurchaseOrderSchema = {
         z.object({
           productId: z.string().uuid(),
           itemName: z.string().trim().min(1)
+        })
+      )
+      .optional(),
+    stock: z
+      .array(
+        z.object({
+          productId: z.string().uuid(),
+          quantity: z.number(),
+          itemName: z.string().trim().min(1).optional()
         })
       )
       .optional()

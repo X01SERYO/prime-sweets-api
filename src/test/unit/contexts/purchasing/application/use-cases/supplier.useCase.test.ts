@@ -4,6 +4,7 @@ import { CreateSupplierUseCase } from '@/contexts/purchasing/application/use-cas
 import { GetSupplierUseCase } from '@/contexts/purchasing/application/use-cases/getSupplier/getSupplier.useCase';
 import { SetSupplierProductsUseCase } from '@/contexts/purchasing/application/use-cases/setSupplierProducts/setSupplierProducts.useCase';
 import { PurchaseProductReader } from '@/contexts/purchasing/application/ports/outbound/purchaseProductReader.port';
+import { PurchaseOrderRepository } from '@/contexts/purchasing/application/ports/outbound/purchaseOrder.repository';
 import { SupplierRepository } from '@/contexts/purchasing/application/ports/outbound/supplier.repository';
 import { Supplier } from '@/contexts/purchasing/domain/entities/supplier';
 import { ProductNotFoundForPurchaseError } from '@/contexts/purchasing/domain/errors/productNotFoundForPurchase.error';
@@ -24,6 +25,20 @@ function memorySuppliers(): SupplierRepository & { saved: Supplier | null } {
     }
   };
 }
+
+const orders: PurchaseOrderRepository = {
+  async save() {},
+  async update() {},
+  async findById() {
+    return null;
+  },
+  async list() {
+    return { items: [], total: 0 };
+  },
+  async stockHints() {
+    return [];
+  }
+};
 
 const catalog: PurchaseProductReader = {
   async findMany(ids) {
@@ -54,7 +69,7 @@ test('setting products keeps the last quantity of a product that stays', async (
   supplier.applySavedLines([{ productId: 'prod-1', quantity: 4, unitCost: 10, itemName: 'CHOCOLATINA menta' }]);
   await suppliers.save(supplier);
 
-  const result = await new SetSupplierProductsUseCase(suppliers, catalog).run('sup-1', ['prod-1']);
+  const result = await new SetSupplierProductsUseCase(suppliers, catalog, orders).run('sup-1', ['prod-1']);
   assert.equal(result.value?.products[0]?.lastQuantity, 4);
   assert.equal(result.value?.products[0]?.unitCost, 800);
   assert.equal(result.value?.products[0]?.productCode, 'A12');
@@ -63,9 +78,9 @@ test('setting products keeps the last quantity of a product that stays', async (
 test('an unknown product is rejected and the links stay', async () => {
   const suppliers = memorySuppliers();
   await suppliers.save(Supplier.create('sup-1', 'Norte'));
-  const result = await new SetSupplierProductsUseCase(suppliers, catalog).run('sup-1', ['missing']);
+  const result = await new SetSupplierProductsUseCase(suppliers, catalog, orders).run('sup-1', ['missing']);
   assert.equal(result.isSuccess, false);
   assert.ok(result.error instanceof ProductNotFoundForPurchaseError);
-  const sheet = await new GetSupplierUseCase(suppliers, catalog).run('sup-1');
+  const sheet = await new GetSupplierUseCase(suppliers, catalog, orders).run('sup-1');
   assert.equal(sheet.value?.products.length, 0);
 });

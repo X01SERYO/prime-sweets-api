@@ -7,24 +7,28 @@ export type LatestOrderLine = {
   unitCost: number | null;
 };
 
-export function withLatestOrderHints(supplier: Supplier, lines: LatestOrderLine[]): Supplier {
-  const byProduct = new Map<string, LatestOrderLine[]>();
-  for (const line of lines) {
-    const group = byProduct.get(line.productId) ?? [];
-    group.push(line);
-    byProduct.set(line.productId, group);
-  }
+export function withLatestOrderHints(
+  supplier: Supplier,
+  lines: LatestOrderLine[],
+  previousLines: LatestOrderLine[] | null = null
+): Supplier {
+  const byProduct = groupLines(lines);
+  const previousByProduct = previousLines ? groupLines(previousLines) : null;
 
   const primitives = supplier.toPrimitives();
   primitives.products = primitives.products.map(link => {
     const group = byProduct.get(link.productId);
     const items = mergeItemQuantities(link.items, group);
+    const previousQuantity = previousByProduct
+      ? sumQuantity(previousByProduct.get(link.productId))
+      : link.previousQuantity;
     if (!group) {
-      return { ...link, lastQuantity: null, lastUnitCost: null, items };
+      return { ...link, previousQuantity, lastQuantity: null, lastUnitCost: null, items };
     }
     const names = new Set(group.map(line => line.itemName.toLocaleLowerCase('es-CO')));
     return {
       ...link,
+      previousQuantity,
       lastQuantity: group.reduce((sum, line) => sum + line.quantity, 0),
       lastUnitCost: group[0]?.unitCost ?? null,
       lastItemName: names.size === 1 ? group[0].itemName : null,
@@ -32,6 +36,23 @@ export function withLatestOrderHints(supplier: Supplier, lines: LatestOrderLine[
     };
   });
   return Supplier.rehydrate(primitives);
+}
+
+function groupLines(lines: LatestOrderLine[]): Map<string, LatestOrderLine[]> {
+  const byProduct = new Map<string, LatestOrderLine[]>();
+  for (const line of lines) {
+    const group = byProduct.get(line.productId) ?? [];
+    group.push(line);
+    byProduct.set(line.productId, group);
+  }
+  return byProduct;
+}
+
+function sumQuantity(lines: LatestOrderLine[] | undefined): number | null {
+  if (!lines || lines.length === 0) {
+    return null;
+  }
+  return lines.reduce((sum, line) => sum + line.quantity, 0);
 }
 
 function mergeItemQuantities(

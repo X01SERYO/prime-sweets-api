@@ -10,6 +10,10 @@ import { PurchaseOrderNotEditableError } from '@/contexts/purchasing/domain/erro
 import { PurchaseOrderNotFoundError } from '@/contexts/purchasing/domain/errors/purchaseOrderNotFound.error';
 import { SupplierNotFoundError } from '@/contexts/purchasing/domain/errors/supplierNotFound.error';
 import { CreatePurchaseOrderLineDto } from '@/contexts/purchasing/application/use-cases/createPurchaseOrder/createPurchaseOrder.useCase';
+import {
+  PurchaseOrderStockDto,
+  resolvePurchaseStock
+} from '@/contexts/purchasing/application/resolvePurchaseStock';
 
 export class UpdatePurchaseOrderUseCase {
   constructor(
@@ -21,7 +25,8 @@ export class UpdatePurchaseOrderUseCase {
   async run(
     orderId: string,
     lines: CreatePurchaseOrderLineDto[],
-    assortment: { productId: string; itemName: string }[] = []
+    assortment: { productId: string; itemName: string }[] = [],
+    stock?: PurchaseOrderStockDto[]
   ): Promise<Result<PurchaseOrderPrimitives>> {
     const order = await this.orders.findById(orderId);
     if (!order) {
@@ -38,6 +43,20 @@ export class UpdatePurchaseOrderUseCase {
     const missingLink = lines.find(line => !linked.has(line.productId));
     if (missingLink) {
       return Result.fail(new ProductNotLinkedError(missingLink.productId));
+    }
+    if (stock) {
+      const resolvedStock = await resolvePurchaseStock(stock, linked, this.products);
+      if (!resolvedStock.isSuccess) {
+        return Result.fail(resolvedStock.error!);
+      }
+      try {
+        order.replaceStock(resolvedStock.value ?? []);
+      } catch (error) {
+        if (error instanceof DomainError) {
+          return Result.fail(error);
+        }
+        throw error;
+      }
     }
     const catalog = await this.products.findMany(lines.map(line => line.productId));
     const byId = new Map(catalog.map(product => [product.productId, product]));
@@ -59,7 +78,10 @@ export class UpdatePurchaseOrderUseCase {
     }
     try {
       order.replaceLines(snapshots);
-      supplier.rememberItems(assortment);
+      supplier.rememberItems([
+        ...assortment,
+        ...order.stock.map(entry => ({ productId: entry.productId, itemName: entry.itemName }))
+      ]);
       supplier.applySavedLines(order.lines, false);
       await this.orders.update(order, supplier);
       return Result.ok(order.toPrimitives());

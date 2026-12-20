@@ -181,8 +181,9 @@ test('raising a quantity adds the difference to cash and wholesale stays apart',
   await add.run({ sellerId: 'seller', priceList: 'WHOLESALE', productId: 'prod-1', quantity: 10 });
   const set = new SetCounterItemQuantityUseCase(days, sales, methods, consumers, calendar, ids);
   const raised = await set.run({ sellerId: 'seller', priceList: 'RETAIL', productId: 'prod-1', quantity: 4 });
-  assert.equal(raised.value?.products.retail[0]?.quantity, 4);
-  assert.equal(raised.value?.totals.retail.total, 6000);
-  assert.equal(raised.value?.totals.wholesale.total, 12000);
-  assert.equal(raised.value?.totals.byMethod.find(method => method.code === 'CASH')?.total, 18000);
+  assert.equal(raised.value?.day.products.retail[0]?.quantity, 4);
+  assert.equal(raised.value?.day.totals.retail.total, 6000);
+  assert.equal(raised.value?.day.totals.wholesale.total, 12000);
+  assert.equal(raised.value?.day.totals.byMethod.find(method => method.code === 'CASH')?.total, 18000);
+  assert.equal(raised.value?.removed.total, 0);
 });

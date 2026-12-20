@@ -14,7 +14,7 @@ import { CustomerNotFoundForSaleError } from '@/contexts/sales/domain/errors/cus
 import { InvalidSaleQuantityError } from '@/contexts/sales/domain/errors/invalidSaleQuantity.error';
 import { PaymentMethodUnknownError } from '@/contexts/sales/domain/errors/paymentMethodUnknown.error';
 import { PriceList } from '@/contexts/sales/domain/priceList';
-import { isCounterQuantity } from '@/contexts/sales/domain/services/saleQuantity';
+import { fromCents, isCounterQuantity } from '@/contexts/sales/domain/services/saleQuantity';
 import { FINAL_CONSUMER } from '@/contexts/customers/domain/finalConsumer';
 
 export type SetCounterItemQuantityDto = {
@@ -34,7 +34,9 @@ export class SetCounterItemQuantityUseCase {
     private readonly ids: IdGenerator
   ) {}
 
-  async run(dto: SetCounterItemQuantityDto): Promise<Result<BusinessDayView>> {
+  async run(
+    dto: SetCounterItemQuantityDto
+  ): Promise<Result<{ day: BusinessDayView; removed: { byMethod: { code: string; name: string; amount: number }[]; total: number } }>> {
     try {
       if (!isCounterQuantity(dto.quantity, dto.priceList)) return Result.fail(new InvalidSaleQuantityError());
       const today = this.calendar.today();
@@ -68,7 +70,18 @@ export class SetCounterItemQuantityUseCase {
         now: new Date()
       });
       await this.sales.replacePriceList(today, dto.priceList, rebuilt ? [rebuilt] : []);
-      return Result.ok(toBusinessDayView(today, day, await this.sales.listByDates([today]), today, null));
+      const removed = change.removed.map(item => ({
+        code: item.code,
+        name: methods.find(method => method.code === item.code)?.name ?? item.code,
+        amount: fromCents(item.amountCents)
+      }));
+      return Result.ok({
+        day: toBusinessDayView(today, day, await this.sales.listByDates([today]), today, null),
+        removed: {
+          byMethod: removed,
+          total: Math.round(removed.reduce((sum, item) => sum + item.amount, 0) * 100) / 100
+        }
+      });
     } catch (error) {
       if (error instanceof DomainError) return Result.fail(error);
       throw error;

@@ -4,6 +4,7 @@ import { PurchaseOrder } from '@/contexts/purchasing/domain/entities/purchaseOrd
 import { Supplier } from '@/contexts/purchasing/domain/entities/supplier';
 import { PurchaseOrderMapper } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrder.mapper';
 import { SupplierMapper } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.mapper';
+import { withLatestOrderHints } from '@/contexts/purchasing/adapters/outbound/persistence/latestOrderHints';
 
 const createdAt = new Date('2026-11-16T12:00:00.000Z');
 
@@ -41,7 +42,10 @@ test('a supplier round-trips its last item name', () => {
   supplier.linkProduct('prod-1');
   supplier.applySavedLines([{ productId: 'prod-1', quantity: 4, unitCost: 10, itemName: 'CHOCOLATINA menta' }]);
 
-  const stored = SupplierMapper.toDomain(SupplierMapper.toEntity(supplier), SupplierMapper.toProducts(supplier));
+  const stored = withLatestOrderHints(
+    SupplierMapper.toDomain(SupplierMapper.toEntity(supplier), SupplierMapper.toProducts(supplier)),
+    [{ productId: 'prod-1', itemName: 'CHOCOLATINA menta', quantity: 4, unitCost: 10 }]
+  );
   assert.equal(stored.name, 'Norte');
   assert.equal(stored.products[0]?.lastQuantity, 4);
   assert.equal(stored.products[0]?.lastItemName, 'CHOCOLATINA menta');

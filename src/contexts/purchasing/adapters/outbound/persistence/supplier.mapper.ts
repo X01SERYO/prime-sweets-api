@@ -9,10 +9,8 @@ export class SupplierMapper {
       product.supplierId = supplier.id;
       product.productId = link.productId;
       product.previousQuantity = link.previousQuantity;
-      product.lastQuantity = link.lastQuantity;
-      product.lastUnitCost = link.lastUnitCost;
-      product.lastItemName = link.lastItemName;
-      product.items = link.items.map(item => ({ itemName: item.itemName, lastQuantity: item.lastQuantity }));
+      product.supplierItemName = link.lastItemName;
+      product.items = link.items.map(item => ({ itemName: item.itemName, lastQuantity: null }));
       return product;
     });
   }
@@ -31,10 +29,12 @@ export class SupplierMapper {
       products: products.map(product => ({
         productId: product.productId,
         previousQuantity: product.previousQuantity,
-        lastQuantity: product.lastQuantity,
-        lastUnitCost: product.lastUnitCost,
-        lastItemName: product.lastItemName,
-        items: Array.isArray(product.items) ? product.items.map(item => ({ ...item })) : []
+        lastQuantity: null,
+        lastUnitCost: null,
+        lastItemName: product.supplierItemName,
+        items: Array.isArray(product.items)
+          ? product.items.map(item => ({ itemName: item.itemName, lastQuantity: null }))
+          : []
       }))
     });
   }

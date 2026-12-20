@@ -8,6 +8,10 @@ import { SupplierEntity } from '@/contexts/purchasing/adapters/outbound/persiste
 import { SupplierProductEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplierProduct.entity';
 import { SupplierMapper } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.mapper';
 import { replaceSupplierProducts } from '@/contexts/purchasing/adapters/outbound/persistence/replaceSupplierProducts';
+import {
+  LatestOrderLine,
+  withLatestOrderHints
+} from '@/contexts/purchasing/adapters/outbound/persistence/latestOrderHints';
 
 export class TypeOrmSupplierRepository implements SupplierRepository {
   constructor(private readonly dataSource: DataSource) {}
@@ -51,7 +55,37 @@ export class TypeOrmSupplierRepository implements SupplierRepository {
       return null;
     }
     const products = await this.dataSource.getRepository(SupplierProductEntity).find({ where: { supplierId: id } });
-    return SupplierMapper.toDomain(entity, products);
+    const supplier = SupplierMapper.toDomain(entity, products);
+    return withLatestOrderHints(supplier, await this.latestLines(id));
+  }
+
+  private async latestLines(supplierId: string): Promise<LatestOrderLine[]> {
+    const rows = await this.dataSource.query(
+      `
+      SELECT line.product_id AS "productId",
+             line.item_name AS "itemName",
+             line.quantity AS quantity,
+             line.unit_cost AS "unitCost"
+      FROM purchase_order_lines line
+      WHERE line.purchase_order_id = (
+        SELECT purchase.id
+        FROM purchase_orders purchase
+        WHERE purchase.supplier_id = $1
+          AND EXISTS (
+            SELECT 1 FROM purchase_order_lines open_line WHERE open_line.purchase_order_id = purchase.id
+          )
+        ORDER BY purchase.created_at DESC
+        LIMIT 1
+      )
+      `,
+      [supplierId]
+    ) as Array<{ productId: string; itemName: string; quantity: number; unitCost: string | number | null }>;
+    return rows.map(row => ({
+      productId: row.productId,
+      itemName: row.itemName,
+      quantity: Number(row.quantity),
+      unitCost: row.unitCost == null ? null : Number(row.unitCost)
+    }));
   }
 
   async save(supplier: Supplier): Promise<void> {

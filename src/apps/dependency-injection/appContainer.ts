@@ -50,6 +50,13 @@ import { GetSupplierUseCase } from '@/contexts/purchasing/application/use-cases/
 import { ListSuppliersUseCase } from '@/contexts/purchasing/application/use-cases/listSuppliers/listSuppliers.useCase';
 import { RenameSupplierUseCase } from '@/contexts/purchasing/application/use-cases/renameSupplier/renameSupplier.useCase';
 import { SetSupplierProductsUseCase } from '@/contexts/purchasing/application/use-cases/setSupplierProducts/setSupplierProducts.useCase';
+import { RecordCounterSaleUseCase } from '@/contexts/sales/application/use-cases/recordCounterSale/recordCounterSale.useCase';
+import { AddCounterItemUseCase } from '@/contexts/sales/application/use-cases/addCounterItem/addCounterItem.useCase';
+import { SetCounterItemQuantityUseCase } from '@/contexts/sales/application/use-cases/setCounterItemQuantity/setCounterItemQuantity.useCase';
+import { RemoveCounterProductUseCase } from '@/contexts/sales/application/use-cases/removeCounterProduct/removeCounterProduct.useCase';
+import { GetBusinessDayUseCase } from '@/contexts/sales/application/use-cases/getBusinessDay/getBusinessDay.useCase';
+import { ListBusinessDaysUseCase } from '@/contexts/sales/application/use-cases/listBusinessDays/listBusinessDays.useCase';
+import { ReviewBusinessDaysUseCase } from '@/contexts/sales/application/use-cases/reviewBusinessDays/reviewBusinessDays.useCase';
 
 export interface AppContainer {
   get(id: 'identity.application.login_use_case'): LoginUseCase;
@@ -92,6 +99,13 @@ export interface AppContainer {
   get(id: 'retail.application.list_retail_days_use_case'): ListRetailDaysUseCase;
   get(id: 'retail.application.review_retail_days_use_case'): ReviewRetailDaysUseCase;
   get(id: 'retail.application.sell_retail_set_use_case'): SellRetailSetUseCase;
+  get(id: 'sales.application.record_counter_sale_use_case'): RecordCounterSaleUseCase;
+  get(id: 'sales.application.add_counter_item_use_case'): AddCounterItemUseCase;
+  get(id: 'sales.application.set_counter_item_quantity_use_case'): SetCounterItemQuantityUseCase;
+  get(id: 'sales.application.remove_counter_product_use_case'): RemoveCounterProductUseCase;
+  get(id: 'sales.application.get_business_day_use_case'): GetBusinessDayUseCase;
+  get(id: 'sales.application.list_business_days_use_case'): ListBusinessDaysUseCase;
+  get(id: 'sales.application.review_business_days_use_case'): ReviewBusinessDaysUseCase;
   get(id: 'purchasing.application.list_suppliers_use_case'): ListSuppliersUseCase;
   get(id: 'purchasing.application.create_supplier_use_case'): CreateSupplierUseCase;
   get(id: 'purchasing.application.rename_supplier_use_case'): RenameSupplierUseCase;

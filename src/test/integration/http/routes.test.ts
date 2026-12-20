@@ -13,6 +13,8 @@ import { createSalesRouter } from '@/contexts/sales/adapters/inbound/http/sales.
 import { createLoadSheetsRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/loadSheet.route';
 import { createInvoicesRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/invoices.route';
 import { createRetailDaysRouter } from '@/contexts/retail-sales/adapters/inbound/http/retailDays.route';
+import { createCounterSalesRouter } from '@/contexts/sales/adapters/inbound/http/counterSales.route';
+import { createBusinessDaysRouter } from '@/contexts/sales/adapters/inbound/http/businessDays.route';
 
 function container(): AppContainer {
   return {
@@ -36,6 +38,8 @@ async function start() {
   app.use('/load-sheets', createLoadSheetsRouter(c));
   app.use('/invoices', createInvoicesRouter(c));
   app.use('/retail-days', createRetailDaysRouter(c));
+  app.use('/counter-sales', createCounterSalesRouter(c));
+  app.use('/business-days', createBusinessDaysRouter(c));
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   return { server, port: (server.address() as AddressInfo).port };
@@ -118,7 +122,14 @@ test('HTTP routers accept a valid call on every route and reject an empty body',
       ['POST', '/retail-days/review', { dates: ['2026-11-13'] }],
       ['POST', '/retail-days/today/items', { productId: 'p1', quantity: 2 }],
       ['PATCH', '/retail-days/today/items/p1', { quantity: 3 }],
-      ['DELETE', '/retail-days/today/items/p1']
+      ['DELETE', '/retail-days/today/items/p1'],
+      ['GET', '/business-days/today'],
+      ['GET', '/business-days?status=UNREVIEWED&page=1&pageSize=10'],
+      ['POST', '/business-days/review', { dates: ['2026-11-13'] }],
+      ['POST', '/counter-sales', { priceList: 'RETAIL', printInvoice: false, items: [{ productId: 'p1', quantity: 1 }], payments: [{ paymentMethodId: '11111111-1111-4111-8111-111111111111', amount: 1500 }] }],
+      ['POST', '/counter-sales/items', { priceList: 'RETAIL', productId: 'p1', quantity: 2 }],
+      ['PATCH', '/counter-sales/items/p1', { priceList: 'RETAIL', quantity: 3 }],
+      ['DELETE', '/counter-sales/items/p1?priceList=RETAIL']
     ];
 
     for (const [method, path, body] of ok) {

@@ -39,6 +39,7 @@ test('a purchase order round-trips and a dropped detail stays null', () => {
 
 test('a supplier round-trips its last item name', () => {
   const supplier = Supplier.create('sup-1', 'Norte');
+  assert.equal(supplier.name, 'NORTE');
   supplier.linkProduct('prod-1');
   supplier.applySavedLines([{ productId: 'prod-1', quantity: 4, unitCost: 10, itemName: 'CHOCOLATINA menta' }]);
 
@@ -46,7 +47,7 @@ test('a supplier round-trips its last item name', () => {
     SupplierMapper.toDomain(SupplierMapper.toEntity(supplier), SupplierMapper.toProducts(supplier)),
     [{ productId: 'prod-1', itemName: 'CHOCOLATINA menta', quantity: 4, unitCost: 10 }]
   );
-  assert.equal(stored.name, 'Norte');
+  assert.equal(stored.name, 'NORTE');
   assert.equal(stored.products[0]?.lastQuantity, 4);
   assert.equal(stored.products[0]?.lastItemName, 'CHOCOLATINA menta');
 });

@@ -23,7 +23,7 @@ const chocolate = {
 
 test('a supplier name is trimmed and a blank name is rejected', () => {
   const supplier = Supplier.create('sup-1', '  Dulces Norte  ');
-  assert.equal(supplier.name, 'Dulces Norte');
+  assert.equal(supplier.name, 'DULCES NORTE');
   assert.throws(() => supplier.rename('   '), SupplierNameInvalidError);
   assert.throws(() => Supplier.create('sup-2', 'x'.repeat(121)), SupplierNameInvalidError);
 });

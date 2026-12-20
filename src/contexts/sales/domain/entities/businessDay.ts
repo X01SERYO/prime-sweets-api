@@ -26,6 +26,15 @@ export class BusinessDay {
     return new BusinessDay(businessDate, 'UNREVIEWED', null, null);
   }
 
+  static rehydrate(
+    businessDate: string,
+    status: BusinessDayStatus,
+    reviewedAt: Date | null,
+    reviewedBy: string | null
+  ): BusinessDay {
+    return new BusinessDay(businessDate, status, reviewedAt, reviewedBy);
+  }
+
   isEditable(today: string): boolean {
     return this.businessDate === today && this._status === 'UNREVIEWED';
   }

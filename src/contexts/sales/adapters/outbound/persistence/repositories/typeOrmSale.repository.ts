@@ -37,6 +37,10 @@ export class TypeOrmSaleRepository implements SaleRepository, SaleBatch {
 
     await this.repository.manager.transaction(async (transactionalEntityManager) => {
       for (const row of prepared) {
+        await transactionalEntityManager.query(
+          `INSERT INTO business_days (business_date) VALUES ($1) ON CONFLICT (business_date) DO NOTHING`,
+          [row.entity.businessDate]
+        );
         await transactionalEntityManager.delete(SaleItemEntity, { saleId: row.saleId });
         await transactionalEntityManager.delete(InvoiceEntity, { saleId: row.saleId });
         await transactionalEntityManager.save(SaleEntity, row.entity);
@@ -52,7 +56,7 @@ export class TypeOrmSaleRepository implements SaleRepository, SaleBatch {
 
   async findById(id: string): Promise<Sale | null> {
     const entity = await this.repository.findOne({
-      where: { id },
+      where: { id, channel: 'ROUTE' },
       relations: ['items'],
       order: { items: { createdAt: 'DESC' } }
     });
@@ -63,6 +67,7 @@ export class TypeOrmSaleRepository implements SaleRepository, SaleBatch {
 
   async list(filters?: ListSalesFilters): Promise<Sale[]> {
     const query = this.repository.createQueryBuilder('sale').leftJoinAndSelect('sale.items', 'item');
+    query.andWhere("sale.channel = 'ROUTE'");
 
     if (filters?.deliveryDate) {
       query.andWhere('sale.delivery_date = :deliveryDate', { deliveryDate: filters.deliveryDate });

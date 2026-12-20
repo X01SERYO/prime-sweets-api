@@ -38,8 +38,8 @@ test('TypeOrmSaleRepository saves, finds, and filters sales', async () => {
   };
   const repo = {
     manager: {
-      transaction: async (run: (manager: { delete: () => Promise<void>; save: () => Promise<void> }) => Promise<void>) =>
-        run({ delete: async () => undefined, save: async () => undefined })
+      transaction: async (run: (manager: { delete: () => Promise<void>; save: () => Promise<void>; query: () => Promise<void> }) => Promise<void>) =>
+        run({ delete: async () => undefined, save: async () => undefined, query: async () => undefined })
     },
     findOne: async () => stored as unknown,
     createQueryBuilder: () => query

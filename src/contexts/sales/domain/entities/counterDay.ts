@@ -35,6 +35,24 @@ export class CounterDay {
     return new CounterDay(BusinessDay.open(businessDate), [], []);
   }
 
+  static load(day: BusinessDay, lines: CounterLine[], pools: Pool[]): CounterDay {
+    return new CounterDay(
+      day,
+      lines.map(line => ({ ...line })),
+      pools.map(pool => ({ ...pool }))
+    );
+  }
+
+  addCash(today: string, line: CounterLine, cashMethodId: string): CounterDay {
+    this.assertOpen(today);
+    const mergedLines = this.lines.map(item => ({ ...item }));
+    const current = mergedLines.find(item => item.productId === line.productId);
+    if (current) current.quantity += line.quantity;
+    else mergedLines.push({ ...line });
+    const amount = Math.round(line.quantity * (current?.unitPriceCents ?? line.unitPriceCents));
+    return new CounterDay(this.day, mergedLines, addToCashPool(this.pools, { paymentMethodId: cashMethodId }, amount));
+  }
+
   get products(): CounterLine[] {
     return this.lines.map(line => ({ ...line }));
   }
@@ -45,7 +63,7 @@ export class CounterDay {
 
   record(today: string, lines: CounterLine[], payments: PaymentInput[]): CounterDay {
     this.assertOpen(today);
-    const total = lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
+    const total = lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitPriceCents), 0);
     assertPayments(total, payments);
     const mergedLines = this.lines.map(line => ({ ...line }));
     for (const incoming of lines) {
@@ -66,7 +84,7 @@ export class CounterDay {
     this.assertOpen(today);
     const line = this.lines.find(item => item.productId === productId);
     if (!line) throw new CounterProductNotFoundError();
-    const difference = (quantity - line.quantity) * line.unitPriceCents;
+    const difference = Math.round((quantity - line.quantity) * line.unitPriceCents);
     const lines = this.lines
       .map(item => (item.productId === productId ? { ...item, quantity } : { ...item }))
       .filter(item => item.quantity > 0);
@@ -81,7 +99,7 @@ export class CounterDay {
     this.assertOpen(today);
     const line = this.lines.find(item => item.productId === productId);
     if (!line) throw new CounterProductNotFoundError();
-    const reduced = reducePools(this.pools, line.quantity * line.unitPriceCents);
+    const reduced = reducePools(this.pools, Math.round(line.quantity * line.unitPriceCents));
     return {
       lines: this.lines.filter(item => item.productId !== productId),
       pools: reduced.pools,

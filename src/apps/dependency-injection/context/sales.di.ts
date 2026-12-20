@@ -20,6 +20,18 @@ import { GetSaleUseCase } from '@/contexts/sales/application/use-cases/getSale/g
 import { ListSalesUseCase } from '@/contexts/sales/application/use-cases/listSales/listSales.useCase';
 import { ListPaymentMethodsUseCase } from '@/contexts/sales/application/use-cases/listPaymentMethods/listPaymentMethods.useCase';
 import { TypeOrmPaymentMethodRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmPaymentMethod.repository';
+import { TypeOrmBusinessDayRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmBusinessDay.repository';
+import { TypeOrmCounterSaleRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmCounterSale.repository';
+import { CatalogCounterProductSnapshotAdapter } from '@/apps/dependency-injection/acl/catalogCounterProductSnapshot.adapter';
+import { FinalConsumerAdapter } from '@/apps/dependency-injection/acl/finalConsumer.adapter';
+import { UserDisplayNameQuery } from '@/apps/dependency-injection/acl/userDisplayName.query';
+import { RecordCounterSaleUseCase } from '@/contexts/sales/application/use-cases/recordCounterSale/recordCounterSale.useCase';
+import { AddCounterItemUseCase } from '@/contexts/sales/application/use-cases/addCounterItem/addCounterItem.useCase';
+import { SetCounterItemQuantityUseCase } from '@/contexts/sales/application/use-cases/setCounterItemQuantity/setCounterItemQuantity.useCase';
+import { RemoveCounterProductUseCase } from '@/contexts/sales/application/use-cases/removeCounterProduct/removeCounterProduct.useCase';
+import { GetBusinessDayUseCase } from '@/contexts/sales/application/use-cases/getBusinessDay/getBusinessDay.useCase';
+import { ListBusinessDaysUseCase } from '@/contexts/sales/application/use-cases/listBusinessDays/listBusinessDays.useCase';
+import { ReviewBusinessDaysUseCase } from '@/contexts/sales/application/use-cases/reviewBusinessDays/reviewBusinessDays.useCase';
 
 export function registerSalesDependencies(container: ContainerBuilder): void {
   const dataSourceRef = new Reference('shared.infrastructure.persistence.typeorm.data_source');
@@ -129,4 +141,88 @@ export function registerSalesDependencies(container: ContainerBuilder): void {
   container
     .register('sales.application.list_sales_use_case', ListSalesUseCase)
     .addArgument(saleRepoRef);
+
+  container
+    .register('sales.domain.business_day_repository', TypeOrmBusinessDayRepository)
+    .addArgument(dataSourceRef);
+
+  container
+    .register('sales.domain.counter_sale_repository', TypeOrmCounterSaleRepository)
+    .addArgument(dataSourceRef);
+
+  container
+    .register('sales.infrastructure.counter_product_snapshot', CatalogCounterProductSnapshotAdapter)
+    .addArgument(productRepoRef);
+
+  container
+    .register('sales.infrastructure.final_consumer_query', FinalConsumerAdapter)
+    .addArgument(customerRepoRef);
+
+  container
+    .register('sales.infrastructure.reviewer_name_query', UserDisplayNameQuery)
+    .addArgument(dataSourceRef);
+
+  const businessDaysRef = new Reference('sales.domain.business_day_repository');
+  const counterSalesRef = new Reference('sales.domain.counter_sale_repository');
+  const counterSnapshotRef = new Reference('sales.infrastructure.counter_product_snapshot');
+  const methodsRef = new Reference('sales.domain.payment_method_repository');
+  const consumerRef = new Reference('sales.infrastructure.final_consumer_query');
+  const reviewerRef = new Reference('sales.infrastructure.reviewer_name_query');
+
+  container
+    .register('sales.application.record_counter_sale_use_case', RecordCounterSaleUseCase)
+    .addArgument(businessDaysRef)
+    .addArgument(counterSalesRef)
+    .addArgument(counterSnapshotRef)
+    .addArgument(methodsRef)
+    .addArgument(consumerRef)
+    .addArgument(calendarRef)
+    .addArgument(idsRef)
+    .addArgument(new Reference('fulfillment.infrastructure.company_profile_query'));
+
+  container
+    .register('sales.application.add_counter_item_use_case', AddCounterItemUseCase)
+    .addArgument(businessDaysRef)
+    .addArgument(counterSalesRef)
+    .addArgument(counterSnapshotRef)
+    .addArgument(methodsRef)
+    .addArgument(consumerRef)
+    .addArgument(calendarRef)
+    .addArgument(idsRef);
+
+  container
+    .register('sales.application.set_counter_item_quantity_use_case', SetCounterItemQuantityUseCase)
+    .addArgument(businessDaysRef)
+    .addArgument(counterSalesRef)
+    .addArgument(methodsRef)
+    .addArgument(consumerRef)
+    .addArgument(calendarRef)
+    .addArgument(idsRef);
+
+  container
+    .register('sales.application.remove_counter_product_use_case', RemoveCounterProductUseCase)
+    .addArgument(businessDaysRef)
+    .addArgument(counterSalesRef)
+    .addArgument(methodsRef)
+    .addArgument(consumerRef)
+    .addArgument(calendarRef)
+    .addArgument(idsRef);
+
+  container
+    .register('sales.application.get_business_day_use_case', GetBusinessDayUseCase)
+    .addArgument(businessDaysRef)
+    .addArgument(counterSalesRef)
+    .addArgument(reviewerRef)
+    .addArgument(calendarRef);
+
+  container
+    .register('sales.application.list_business_days_use_case', ListBusinessDaysUseCase)
+    .addArgument(businessDaysRef)
+    .addArgument(counterSalesRef)
+    .addArgument(reviewerRef);
+
+  container
+    .register('sales.application.review_business_days_use_case', ReviewBusinessDaysUseCase)
+    .addArgument(businessDaysRef)
+    .addArgument(counterSalesRef);
 }

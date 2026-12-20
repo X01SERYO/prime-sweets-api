@@ -1,8 +1,8 @@
 import { DataSource, In } from 'typeorm';
 import { UserEntity } from '@/contexts/identity/adapters/outbound/persistence/user.entity';
-import { RetailReviewerQuery } from '@/contexts/retail-sales/application/ports/outbound/retailReviewerQuery.port';
+import { ReviewerNameQuery } from '@/contexts/sales/application/ports/outbound/reviewerNameQuery.port';
 
-export class UserDisplayNameQuery implements RetailReviewerQuery {
+export class UserDisplayNameQuery implements ReviewerNameQuery {
   constructor(private readonly dataSource: DataSource) {}
 
   async findNames(userIds: string[]): Promise<Map<string, string>> {

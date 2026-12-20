@@ -12,7 +12,6 @@ import { createCustomersRouter } from '@/contexts/customers/adapters/inbound/htt
 import { createSalesRouter } from '@/contexts/sales/adapters/inbound/http/sales.route';
 import { createLoadSheetsRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/loadSheet.route';
 import { createInvoicesRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/invoices.route';
-import { createRetailDaysRouter } from '@/contexts/retail-sales/adapters/inbound/http/retailDays.route';
 import { createCounterSalesRouter } from '@/contexts/sales/adapters/inbound/http/counterSales.route';
 import { createBusinessDaysRouter } from '@/contexts/sales/adapters/inbound/http/businessDays.route';
 
@@ -37,7 +36,6 @@ async function start() {
   app.use('/sales', createSalesRouter(c));
   app.use('/load-sheets', createLoadSheetsRouter(c));
   app.use('/invoices', createInvoicesRouter(c));
-  app.use('/retail-days', createRetailDaysRouter(c));
   app.use('/counter-sales', createCounterSalesRouter(c));
   app.use('/business-days', createBusinessDaysRouter(c));
   const server = http.createServer(app);
@@ -117,12 +115,6 @@ test('HTTP routers accept a valid call on every route and reject an empty body',
       ['GET', '/load-sheets?deliveryDate=2026-11-14'],
       ['GET', '/invoices?deliveryDate=2026-11-14'],
       ['GET', '/invoices/s1'],
-      ['GET', '/retail-days/today'],
-      ['GET', '/retail-days?status=UNREVIEWED&page=1&pageSize=10'],
-      ['POST', '/retail-days/review', { dates: ['2026-11-13'] }],
-      ['POST', '/retail-days/today/items', { productId: 'p1', quantity: 2 }],
-      ['PATCH', '/retail-days/today/items/p1', { quantity: 3 }],
-      ['DELETE', '/retail-days/today/items/p1'],
       ['GET', '/business-days/today'],
       ['GET', '/business-days?status=UNREVIEWED&page=1&pageSize=10'],
       ['POST', '/business-days/review', { dates: ['2026-11-13'] }],

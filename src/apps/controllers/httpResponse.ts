@@ -56,9 +56,7 @@ export function httpResponse<T>(res: Response, result: Result<T>, successStatus 
 
   if (
     error instanceof DomainError &&
-    (error.code === 'RETAIL_DAY_CLOSED' ||
-      error.code === 'RETAIL_DAY_ALREADY_REVIEWED' ||
-      error.code === 'BUSINESS_DAY_CLOSED' ||
+    (error.code === 'BUSINESS_DAY_CLOSED' ||
       error.code === 'BUSINESS_DAY_ALREADY_REVIEWED')
   ) {
     return res.status(409).json({

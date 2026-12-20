@@ -14,7 +14,6 @@ import { InvoiceSequenceEntity } from '@/contexts/sales/adapters/outbound/persis
 import { PaymentMethodEntity } from '@/contexts/sales/adapters/outbound/persistence/paymentMethod.entity';
 import { SessionEntity } from '@/contexts/identity/adapters/outbound/persistence/session.entity';
 import { UserEntity } from '@/contexts/identity/adapters/outbound/persistence/user.entity';
-import { RetailDayEntity } from '@/contexts/retail-sales/adapters/outbound/persistence/retailDay.entity';
 import { SupplierEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.entity';
 import { SupplierProductEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplierProduct.entity';
 import { PurchaseOrderEntity } from '@/contexts/purchasing/adapters/outbound/persistence/purchaseOrder.entity';
@@ -46,7 +45,6 @@ export function createTypeOrmOptions(connectionString?: string): DataSourceOptio
       PaymentMethodEntity,
       UserEntity,
       SessionEntity,
-      RetailDayEntity,
       SupplierEntity,
       SupplierProductEntity,
       PurchaseOrderEntity,

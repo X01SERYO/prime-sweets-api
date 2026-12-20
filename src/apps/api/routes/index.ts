@@ -8,7 +8,6 @@ import { createPaymentMethodsRouter } from '@/contexts/sales/adapters/inbound/ht
 import { createLoadSheetsRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/loadSheet.route';
 import { createInvoicesRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/invoices.route';
 import { createAuthRouter } from '@/contexts/identity/adapters/inbound/http/auth.route';
-import { createRetailDaysRouter } from '@/contexts/retail-sales/adapters/inbound/http/retailDays.route';
 import { createCounterSalesRouter } from '@/contexts/sales/adapters/inbound/http/counterSales.route';
 import { createBusinessDaysRouter } from '@/contexts/sales/adapters/inbound/http/businessDays.route';
 import { createPurchaseOrdersRouter } from '@/contexts/purchasing/adapters/inbound/http/purchaseOrders.route';
@@ -27,7 +26,6 @@ export function registerRoutes(app: Application, container: AppContainer) {
   app.use('/customers', session, createCustomersRouter(container));
   app.use('/sales', session, createSalesRouter(container));
   app.use('/payment-methods', session, createPaymentMethodsRouter(container));
-  app.use('/retail-days', session, createRetailDaysRouter(container));
   app.use('/counter-sales', session, createCounterSalesRouter(container));
   app.use('/business-days', session, createBusinessDaysRouter(container));
   app.use('/suppliers', session, createSuppliersRouter(container));

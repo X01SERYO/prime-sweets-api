@@ -11,10 +11,10 @@ import {
 import { ProductEntity } from './product.entity';
 import { moneyTransformer } from '@/shared/infrastructure/persistence/typeorm/money.transformer';
 
-export type ProductPriceChannelColumn = 'wholesale' | 'retail';
+export type ProductPriceListColumn = 'WHOLESALE' | 'RETAIL';
 
 @Entity('product_prices')
-@Unique(['productId', 'channel'])
+@Unique(['productId', 'priceList'])
 export class ProductPriceEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;
@@ -26,8 +26,8 @@ export class ProductPriceEntity {
   @JoinColumn({ name: 'product_id' })
   product!: ProductEntity;
 
-  @Column({ type: 'varchar', length: 20, nullable: false })
-  channel!: ProductPriceChannelColumn;
+  @Column({ type: 'varchar', length: 20, name: 'price_list', nullable: false })
+  priceList!: ProductPriceListColumn;
 
   @Column({
     type: 'decimal',

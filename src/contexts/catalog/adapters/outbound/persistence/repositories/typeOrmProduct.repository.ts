@@ -145,19 +145,19 @@ export class TypeOrmProductRepository implements ProductRepository {
       pack: product.pack
     });
 
-    await this.upsertChannelPrice(product.id, 'wholesale', product.wholesaleCost, product.wholesalePrice);
-    await this.upsertChannelPrice(product.id, 'retail', product.retailCost, product.retailPrice);
+    await this.upsertPriceList(product.id, 'WHOLESALE', product.wholesaleCost, product.wholesalePrice);
+    await this.upsertPriceList(product.id, 'RETAIL', product.retailCost, product.retailPrice);
   }
 
-  private async upsertChannelPrice(
+  private async upsertPriceList(
     productId: string,
-    channel: 'wholesale' | 'retail',
+    priceList: 'WHOLESALE' | 'RETAIL',
     cost: number | null,
     price: number | null
   ): Promise<void> {
     if (price === null || price === undefined) {
       if (price === null) {
-        await this.priceRepo.delete({ productId, channel });
+        await this.priceRepo.delete({ productId, priceList });
       }
       return;
     }
@@ -169,18 +169,18 @@ export class TypeOrmProductRepository implements ProductRepository {
       .values({
         id: randomUUID(),
         productId,
-        channel,
+        priceList,
         cost,
         price,
         updatedAt: new Date()
       })
-      .orUpdate(['cost', 'price', 'updated_at'], ['product_id', 'channel'])
+      .orUpdate(['cost', 'price', 'updated_at'], ['product_id', 'price_list'])
       .execute();
   }
 
   private toDomain(entity: ProductEntity): Product {
-    const wholesale = entity.prices?.find((price: ProductPriceEntity) => price.channel === 'wholesale');
-    const retail = entity.prices?.find((price: ProductPriceEntity) => price.channel === 'retail');
+    const wholesale = entity.prices?.find((price: ProductPriceEntity) => price.priceList === 'WHOLESALE');
+    const retail = entity.prices?.find((price: ProductPriceEntity) => price.priceList === 'RETAIL');
 
     return Product.create({
       id: entity.id,

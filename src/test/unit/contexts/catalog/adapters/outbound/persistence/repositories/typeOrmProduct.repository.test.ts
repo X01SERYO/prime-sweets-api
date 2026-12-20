@@ -15,8 +15,8 @@ const productRow = {
   pack: 1,
   brand: { name: 'ACME' },
   prices: [
-    { channel: 'wholesale', cost: 1, price: 2, id: 'w' },
-    { channel: 'retail', cost: null, price: 3, id: 'r' }
+    { priceList: 'WHOLESALE', cost: 1, price: 2, id: 'w' },
+    { priceList: 'RETAIL', cost: null, price: 3, id: 'r' }
   ]
 };
 
@@ -47,15 +47,15 @@ function query(empty = false) {
   return self;
 }
 
-const priceWrites: Array<{ conflict?: string[]; overwrite?: string[]; channel?: string }> = [];
+const priceWrites: Array<{ conflict?: string[]; overwrite?: string[]; priceList?: string }> = [];
 
 function priceQuery() {
-  const write: { conflict?: string[]; overwrite?: string[]; channel?: string } = {};
+  const write: { conflict?: string[]; overwrite?: string[]; priceList?: string } = {};
   const self = {
     insert: () => self,
     into: () => self,
-    values: (row: { channel?: string }) => {
-      write.channel = row.channel;
+    values: (row: { priceList?: string }) => {
+      write.priceList = row.priceList;
       return self;
     },
     orUpdate: (overwrite: string[], conflict: string[]) => {
@@ -111,8 +111,8 @@ test('TypeOrmProductRepository reads, searches, pages, codes, and saves channel 
   priceWrites.length = 0;
   await repository.save(product);
   assert.equal(priceWrites.length, 1);
-  assert.equal(priceWrites[0].channel, 'wholesale');
-  assert.deepEqual(priceWrites[0].conflict, ['product_id', 'channel']);
+  assert.equal(priceWrites[0].priceList, 'WHOLESALE');
+  assert.deepEqual(priceWrites[0].conflict, ['product_id', 'price_list']);
   assert.deepEqual(priceWrites[0].overwrite, ['cost', 'price', 'updated_at']);
 });
 

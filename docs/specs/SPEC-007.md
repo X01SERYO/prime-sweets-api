@@ -9,7 +9,7 @@
 
 The UI guide is [SPEC-008](../../../prime-sweets-ui/docs/specs/SPEC-008.md).
 
-**Rule for this SPEC:** every current function and rule of Punto de venta and Ruta stays (PDR-007 §2). Storage and contracts change; behavior does not, except the new split payment and the accounting read. If an implementation step would change what the seller can or cannot do, stop and update PDR-007 first.
+**Rule for this SPEC:** every current function and rule of Punto de venta and Ruta stays (PDR-007 §2). Storage and contracts change; behavior does not, except the new split payment, accounting, and the value of decimal quantities. If an implementation step would change what the seller can or cannot do, stop and update PDR-007 first.
 
 ## 0. Impact summary
 
@@ -25,7 +25,10 @@ The UI guide is [SPEC-008](../../../prime-sweets-ui/docs/specs/SPEC-008.md).
 | `retail-sales` context | 8 use cases, 8 routes under `/retail-days` | Removed; replaced one to one (§5.3) |
 | `sales` context | Ruta only | Ruta and counter |
 | Invoice number | Columns on `sales` | `invoices` table, Ruta only. Same rule |
-| Accounting | Disabled menu item, no route | `accounting` read context, `GET /accounting/summary`. Content pending owner confirmation (PDR-007 Q2); built last |
+| Accounting | Disabled menu item, no route | `accounting` context: two reads (`/accounting/route`, `/accounting/counter`) plus the cash record of each closing (§5.4). Content confirmed 2026-12-21; built last |
+| Expenses | Do not exist | `counter_expenses` per business day, `/counter-expenses` (§5.4) |
+| Closing | Days closed together share only a timestamp | `counter_closings`, one row per "Cerrar cuentas" action |
+| Decimal quantities | Line value is unit price × quantity, computed on read | Rounded up to the next hundred unless it ends in 00 or 50 (PDR-007 D20), stored in `sale_lines.line_total`. Whole quantities unchanged |
 | Purchasing | Lines jsonb on latest order only; `last_*` stored on the link | `purchase_order_lines` for every order; last quantities by query; same responses, plus the stock reference |
 | Purchase-order stock (new, PDR-007 D18) | Does not exist | `purchase_order_stock` per order, product, and variant; sent with the order, returned on the order and as last / previous stock on the supplier sheet (per variant and summed per product). Reference only |
 | Sessions | Copy of email and name | Join to `users`; same responses |
@@ -36,7 +39,10 @@ The UI guide is [SPEC-008](../../../prime-sweets-ui/docs/specs/SPEC-008.md).
 erDiagram
     users ||--o{ sessions : "user_id"
     users ||--o{ sales : "seller_id"
-    users ||--o{ business_days : "reviewed_by"
+    users ||--o{ counter_closings : "closed_by"
+    counter_closings ||--|{ business_days : "closing_id"
+    counter_closings ||--o| closing_cash : "closing_id"
+    business_days ||--o{ counter_expenses : "business_date"
     brands ||--o{ products : "brand_id"
     products ||--|{ product_prices : "product_id"
     customers ||--o{ sales : "customer_id"
@@ -84,8 +90,21 @@ erDiagram
         boolean is_final_consumer }
     business_days { date business_date PK
         varchar status "UNREVIEWED | REVIEWED"
-        timestamptz reviewed_at
-        uuid reviewed_by FK }
+        uuid closing_id FK }
+    counter_closings { uuid id PK
+        timestamptz closed_at
+        uuid closed_by FK
+        boolean cash_tracked }
+    closing_cash { uuid closing_id PK
+        numeric opening_balance
+        numeric counted_cash
+        numeric saved_cash }
+    counter_expenses { uuid id PK
+        date business_date FK
+        numeric amount
+        varchar invoice_name
+        boolean reported_to_dian
+        boolean counts_in_till }
     sales { uuid id PK
         varchar channel "ROUTE | COUNTER"
         varchar price_list "WHOLESALE | RETAIL"
@@ -105,6 +124,7 @@ erDiagram
         varchar catalog_name "snapshot"
         varchar item_name "line name / variant"
         numeric quantity
+        numeric line_total "value charged"
         numeric unit_price
         numeric unit_cost }
     payment_methods { uuid id PK
@@ -150,9 +170,32 @@ erDiagram
 business_days                                   -- replaces counter_days (close only)
   business_date  date PK
   status         varchar(20) NOT NULL DEFAULT 'UNREVIEWED'  CHECK IN ('UNREVIEWED','REVIEWED')
-  reviewed_at    timestamptz NULL
-  reviewed_by    uuid NULL FK users(id)
-  CHECK ((status = 'REVIEWED') = (reviewed_at IS NOT NULL))
+  closing_id     uuid NULL FK counter_closings(id)   -- null only while the day is open; replaces reviewed_at and reviewed_by (migration 14)
+  CHECK ((status = 'REVIEWED') = (closing_id IS NOT NULL))
+  INDEX (closing_id)
+
+counter_closings                                -- new, one per "Cerrar cuentas" action
+  id             uuid PK
+  closed_at      timestamptz NOT NULL
+  closed_by      uuid NOT NULL FK users(id)
+  cash_tracked   boolean NOT NULL                    -- false only for closings created by migration 14
+
+closing_cash                                    -- new, exists once the cash is recorded; never updated
+  closing_id       uuid PK FK counter_closings(id)
+  opening_balance  numeric(12,2) NOT NULL CHECK (opening_balance >= 0)
+  counted_cash     numeric(12,2) NOT NULL CHECK (counted_cash >= 0)
+  saved_cash       numeric(12,2) NOT NULL CHECK (saved_cash >= 0 AND saved_cash <= counted_cash)
+
+counter_expenses                                -- new; never updated or deleted
+  id                uuid PK
+  business_date     date NOT NULL FK business_days(business_date)
+  amount            numeric(12,2) NOT NULL CHECK (amount > 0)
+  invoice_name      varchar(255) NOT NULL
+  reported_to_dian  boolean NOT NULL
+  counts_in_till    boolean NOT NULL
+  created_by        uuid NOT NULL FK users(id)
+  created_at        timestamptz NOT NULL
+  INDEX (business_date)
 
 sales                                           -- changed
   + channel        varchar(10) NOT NULL CHECK IN ('ROUTE','COUNTER')
@@ -171,6 +214,7 @@ sale_lines                                      -- renamed from sale_items
   ~ wholesale_cost  -> unit_cost   numeric(12,2) NULL   -- counter products may lack cost (as today); null means "unknown", not 0
   = product_id      NOT NULL                          -- the brand is read through products.brand_id (FK RESTRICT keeps the product)
   - total_price, profit
+  + line_total      numeric(12,2) NOT NULL CHECK (line_total >= 0)   -- value charged, rounded when quantity is decimal (migration 13)
   CHECK (quantity > 0)
 
 sale_payments                                   -- new
@@ -263,14 +307,37 @@ Sale (root)
 
 SaleLine        id, productId, productCode, catalogName, itemName, quantity, unitPrice, unitCost | null
 SalePayment     id, paymentMethodId, amount
-BusinessDay     businessDate, status: UNREVIEWED | REVIEWED, reviewedAt, reviewedBy
-                static open(date); review(userId, now) -> BusinessDayAlreadyReviewedError
+BusinessDay     businessDate, status: UNREVIEWED | REVIEWED, closingId | null
+                static open(date); review(closingId) -> BusinessDayAlreadyReviewedError
                 isEditable(today) -> businessDate === today && status === UNREVIEWED   (today's rule)
+CounterClosing  id, closedAt, closedBy, cashTracked
+                static close(id, userId, now)          -- cashTracked = true
 enum SaleChannel   { Route = 'ROUTE', Counter = 'COUNTER' }
 enum PriceList     { Wholesale = 'WHOLESALE', Retail = 'RETAIL' }
 ```
 
 Quantity rules move from `retailDayItem.ts` to `sales/domain/services/saleQuantity.ts` unchanged: retail integer ≥ 1, wholesale > 0 with up to 3 decimals. Money compare uses integer cents.
+
+### 2.1 Line value (PDR-007 D19, D20)
+
+`sales/domain/services/lineTotal.ts`, used by both channels:
+
+```text
+lineTotalCents(unitPriceCents, quantity)
+  thousandths = round(quantity * 1000)
+  exact       = round(unitPriceCents * thousandths / 1000)
+  thousandths % 1000 === 0   -> exact                          -- whole quantity: never rounded
+  exact % 10000 in (0, 5000) -> exact                          -- ends in 00 or 50 pesos
+  otherwise                  -> ceil(exact / 10000) * 10000    -- next hundred pesos
+```
+
+- `SaleItem` and the counter lines carry `lineTotal`. `rehydrate` reads the stored value and never recalculates it.
+- `SaleItem.updateQuantity` recalculates the line. `Sale.addItem` on an existing line goes through it.
+- `CounterDay.addCash` and `record` add `lineTotalCents` of the incoming quantity to the line and the pools. `setQuantity` recalculates the line; the pool difference is new value − stored value. `removeProduct` takes off the stored value.
+- Replace every `unitPrice * quantity` used as a line value: `counterDay.ts`, `counterList.ts` (`linesOf` also sums `lineTotal`), `businessDayView.ts`, `recordCounterSale` (total and invoice lines), `saleItem.ts`, and the readers `confirmedSaleItems.adapter.ts` and `invoiceSale.adapter.ts`.
+- Profit of a line = `lineTotal − unitCost × quantity`.
+- The API receives decimals only; fractions are converted in the UI. Quantity validation is unchanged.
+- HTTP responses keep their fields (`totalPrice`, `totalValue`); only their value follows the rule.
 
 ## 3. Ports and adapters
 
@@ -285,7 +352,18 @@ Quantity rules move from `retailDayItem.ts` to `sales/domain/services/saleQuanti
 | `CompanyProfileQuery` (counter invoice) | existing `envCompanyProfile.adapter.ts` |
 | `InvoiceNumberAllocator` (writes `invoices`) | `TypeOrmInvoiceNumberAllocator` (changed) |
 
-`accounting/application/ports/outbound/accountingSalesQuery.port.ts` → `acl/accountingSales.adapter.ts` (SQL).
+`BusinessDayRepository` gains `saveClosing(closing, days)`, which writes the closing and its days in one transaction.
+
+| Port (accounting/application/ports/outbound) | Adapter |
+|---|---|
+| `AccountingSalesQuery` (`routeDays(from, to)`, `counterDays(dates)`) | `acl/accountingSales.adapter.ts` (SQL) |
+| `ClosingQuery` (closings touching a range; one by id; the tracked closing closed just before another) | `acl/accountingClosings.adapter.ts` (SQL) |
+| `CounterExpenseQuery` (expenses by dates) | `acl/accountingExpenses.adapter.ts` (SQL) |
+| `ClosingCashRepository` (`find`, `insert`) | `TypeOrmClosingCashRepository` |
+
+`sales` also gains `CounterExpenseRepository` (`insert`, `list(from, to)`) → `TypeOrmCounterExpenseRepository`.
+
+`accounting/domain/entities/closingCash.ts` is pure and works in integer cents: `balance = counted − saved`, and `difference(cashSold, expenses) = counted − (opening + cashSold − expenses)` (PDR-007 §7.3).
 
 ## 4. Migrations (in order)
 
@@ -303,8 +381,10 @@ Each step is its own migration with a working `down` unless marked one-way.
 10. **`PurchaseOrderLines`**: create table, backfill from `purchase_orders.lines`, drop `lines`, `line_count`, `total_cost`; add FKs.
 11. **`NormalizeSupplierProducts`**: add `supplier_item_name` (from `last_item_name`), drop derived columns, add FK.
 12. **`PurchaseOrderStock`**: create `purchase_order_stock`. No backfill (existing orders have no stock).
+13. **`SaleLineTotals`**: add `sale_lines.line_total`, backfill `round(unit_price * quantity, 2)` (the value already charged, without the new rounding), then `NOT NULL` and the `CHECK`. Post-check: the sum of lines equals `sales.total_amount` for every sale with lines; raise on mismatch. `down` drops the column.
+14. **`CounterClosingsAndAccounting`**: create `counter_closings`, `closing_cash`, and `counter_expenses`; insert one `counter_closings` row (`cash_tracked = false`) per distinct `(reviewed_at, reviewed_by)` of the reviewed days; set `business_days.closing_id`; raise if a reviewed day has no reviewer or is left without a closing; drop `reviewed_at` and `reviewed_by` and replace the `CHECK`. `down` restores both columns from the closing. Checked read-only on the local backup on 2026-12-21: 20 reviewed days form 12 closings, all with a reviewer.
 
-Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run 1–12 on a Neon branch, compare the post-checks, then run on `main`.
+Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run 1–14 on a Neon branch, compare the post-checks, then run on `main`.
 
 ## 5. HTTP
 
@@ -322,7 +402,7 @@ All routes require a session, as today. Envelope unchanged (`{ success, data }` 
 | `GET /business-days/:date` | — | `BusinessDayView` | `GetBusinessDay` | `GET /retail-days/:date` |
 | `GET /business-days` | `?status=UNREVIEWED\|REVIEWED&page=&pageSize=` | `{ items: BusinessDaySummary[], total, page, pageSize }` | `ListBusinessDays` | `GET /retail-days` |
 | `POST /business-days/review` | `{ dates: string[] }` (1–50) | same as today | `ReviewBusinessDays` | `POST /retail-days/review` |
-| `GET /accounting/summary` | `?from=YYYY-MM-DD&to=YYYY-MM-DD` (max 366 days) | `AccountingSummary` | `GetAccountingSummary` | — (new, pending Q2) |
+| `/accounting/*` | See §5.4 | See §5.4 | See §5.4 | — (new) |
 
 `RecordCounterSale` stores one `COUNTER` sale with the lines and payments sent. It does not classify the sale by its payments. A product already sold that day in the same price list adds to its line, and the payments join the day's pools (PDR-007 D10).
 
@@ -344,16 +424,6 @@ DayProduct {
   totalPrice, profit
 }
 BusinessDaySummary { businessDate, status, total, profit, byMethod: [...], reviewedAt, reviewedByName }
-
-AccountingSummary {                                -- pending Q2
-  from, to,
-  route:   { total, count },
-  counter: { retail: { total, count }, wholesale: { total, count } },
-  total,
-  byMethod: [{ code, name, total }],               -- counter payments; Ruta not included
-  voided:  { count, total },                       -- Ruta only
-  days:    [{ date, route, counterRetail, counterWholesale, total }]
-}
 ```
 
 ### 5.2 Changed
@@ -373,6 +443,45 @@ AccountingSummary {                                -- pending Q2
 
 All eight `/retail-days` routes, each replaced as shown in the "Replaces" column of §5.1. No route is removed without a replacement.
 
+### 5.4 Accounting
+
+`from` and `to` are `YYYY-MM-DD`, required, inclusive, at most 366 days. The UI sets the default range.
+
+| Method and path | Body / query | Response | Use case |
+|---|---|---|---|
+| `GET /accounting/route` | `?from=&to=` | `RouteAccounting` | `GetRouteAccounting` |
+| `GET /accounting/counter` | `?from=&to=` | `CounterAccounting` | `GetCounterAccounting` |
+| `POST /accounting/closings/:id/cash` | `{ openingBalance, countedCash, savedCash }` | `201` `ClosingCash` | `RecordClosingCash` |
+| `GET /counter-expenses` | `?from=&to=` | `{ items: CounterExpense[], total }`, newest first | `ListCounterExpenses` |
+| `POST /counter-expenses` | `{ date, amount, invoiceName, reportedToDian, countsInTill }` | `201` `CounterExpense` | `AddCounterExpense` |
+
+There is no route to change or delete a cash record or an expense (PDR-007 Q14).
+
+```text
+RouteAccounting {
+  from, to,
+  totals: { sold, profit },
+  days: [{ date, sold, profit }]                   -- by delivery date, newest first; dates without sales omitted
+}
+CounterAccounting {
+  from, to,
+  totals: { sold, profit, byMethod: [{ code, name, total }] },   -- of the closings listed, each one whole
+  closings: [{                                     -- newest first
+    id, firstDate, lastDate, closedAt, closedByName,
+    sold, profit, byMethod: [...],
+    days: [{ date, sold, profit, byMethod: [...] }],      -- newest first
+    expenses: CounterExpense[], expensesTotal,     -- the total leaves out the ones that do not count
+    cashStatus: 'NOT_TRACKED' | 'BLOCKED' | 'PENDING' | 'RECORDED',
+    suggestedOpening: number | null,               -- only when PENDING
+    cash: ClosingCash | null                       -- only when RECORDED
+  }]
+}
+ClosingCash { openingBalance, countedCash, savedCash, difference, balance }
+CounterExpense { id, date, amount, invoiceName, reportedToDian, countsInTill }
+```
+
+`NOT_TRACKED`: closed before the release. `BLOCKED`: an earlier closing is still pending.
+
 ## 6. Use cases
 
 ### 6.1 New
@@ -385,8 +494,12 @@ All eight `/retail-days` routes, each replaced as shown in the "Replaces" column
 | `RemoveCounterProduct` | sales | Day editable check. Missing product → `COUNTER_PRODUCT_NOT_FOUND`. Drop the line, reduce the day's pools by its amount cash first, drop payments at zero, and delete a sale left without lines, in one transaction. Return `removedByMethod` with the day (PDR-007 D17). |
 | `GetBusinessDay` | sales | Day row (missing = `UNREVIEWED`, empty) + `CounterDayQuery`. `editable` uses today's rule. |
 | `ListBusinessDays` | sales | Paged summaries by status, newest first (today's `listRetailDays` behavior). |
-| `ReviewBusinessDays` | sales | Same as today's `reviewRetailDays`: each date `review(userId, now)`; a second review → `BUSINESS_DAY_ALREADY_REVIEWED`. |
-| `GetAccountingSummary` | accounting | Validate range (`ACCOUNTING_RANGE_INVALID`). Query port. Formulas PDR-007 §7. Built after Q2. |
+| `ReviewBusinessDays` | sales | Same request, response, and errors as today's `reviewRetailDays`. Creates one `CounterClosing` for the dates received and saves it with its days in one transaction; a day already reviewed → `BUSINESS_DAY_ALREADY_REVIEWED` and nothing is saved. |
+| `GetRouteAccounting` | accounting | Validate range (`ACCOUNTING_RANGE_INVALID`). Confirmed `ROUTE` sales grouped by delivery date. |
+| `GetCounterAccounting` | accounting | Validate range. Return, whole, every closing with at least one day in range, with its expenses, cash status, and suggested opening (previous balance, or 0 for the first tracked closing). |
+| `RecordClosingCash` | accounting | Closing exists (`CLOSING_NOT_FOUND`), is tracked (`CLOSING_NOT_TRACKED`), has no cash record (`CLOSING_CASH_ALREADY_RECORDED`), and no earlier tracked closing is pending (`PREVIOUS_CLOSING_PENDING`). Amounts 0 or more, up to 2 decimals, put aside not above counted (`INVALID_CASH_AMOUNT`). Insert. |
+| `AddCounterExpense` | sales | Amount > 0, name not blank, date not in the future (`INVALID_EXPENSE`). In one transaction, lock the business day of that date or open it if missing; reviewed → `BUSINESS_DAY_CLOSED`; insert. `ReviewBusinessDays` takes the same lock, so an expense cannot enter a day while it is being closed. |
+| `ListCounterExpenses` | sales | Validate range (`EXPENSE_RANGE_INVALID`). By date, newest first. |
 
 ### 6.2 Changed
 
@@ -434,8 +547,14 @@ src/contexts/sales/adapters/inbound/http/{counterSales,businessDays}.{route,sche
 src/contexts/sales/adapters/outbound/persistence/{salePayment,saleLine,businessDay,invoice}.entity.ts
 src/contexts/sales/adapters/outbound/persistence/repositories/typeOrmBusinessDay.repository.ts
 src/contexts/sales/adapters/outbound/persistence/queries/sqlCounterDayQuery.ts
-src/contexts/accounting/                                                       -- use case, port, route, schema
-src/apps/dependency-injection/acl/{finalConsumer,accountingSales}.adapter.ts
+src/contexts/sales/domain/entities/counterClosing.ts
+src/contexts/sales/adapters/outbound/persistence/counterClosing.entity.ts
+src/contexts/sales/domain/entities/counterExpense.ts, its two use cases, repository, entity, and counterExpenses.{route,schema}.ts
+src/contexts/accounting/domain/entities/closingCash.ts and errors/
+src/contexts/accounting/application/{ports/outbound,use-cases}/                 -- §3 and §6.1
+src/contexts/accounting/adapters/inbound/http/accounting.{route,schema}.ts
+src/contexts/accounting/adapters/outbound/persistence/closingCash.entity.ts and repositories/
+src/apps/dependency-injection/acl/{finalConsumer,accountingSales,accountingClosings,accountingExpenses}.adapter.ts
 src/apps/dependency-injection/context/accounting.di.ts
 src/contexts/purchasing/adapters/outbound/persistence/purchaseOrderLine.entity.ts
 ```
@@ -455,6 +574,13 @@ src/contexts/purchasing/adapters/outbound/persistence/purchaseOrderLine.entity.t
 | `BUSINESS_DAY_ALREADY_REVIEWED` | 409 | Second review. Replaces `RETAIL_DAY_ALREADY_REVIEWED` |
 | `COUNTER_PRODUCT_NOT_FOUND` | 404 | Delete a product not sold today in that price list. Replaces `RETAIL_ITEM_NOT_FOUND` on delete |
 | `ACCOUNTING_RANGE_INVALID` | 400 | `from > to` or range > 366 days |
+| `EXPENSE_RANGE_INVALID` | 400 | Same rule, on the expenses list |
+| `CLOSING_NOT_FOUND` | 404 | Unknown id |
+| `CLOSING_NOT_TRACKED` | 409 | Cash data on a closing made before the release |
+| `CLOSING_CASH_ALREADY_RECORDED` | 409 | Second cash record of a closing |
+| `PREVIOUS_CLOSING_PENDING` | 409 | An earlier closing has no cash record yet |
+| `INVALID_CASH_AMOUNT` | 422 | Opening, counted, or put aside amount negative or with more than 2 decimals, or put aside above counted |
+| `INVALID_EXPENSE` | 422 | Amount ≤ 0 or more than 2 decimals, blank name, or future date |
 | `PURCHASE_STOCK_INVALID` | 400 | Stock quantity negative or not whole, or a product + variant repeated in `stock` (D18) |
 | `SALE_NOT_FOUND`, `SALE_NOT_DRAFT` | 404 / 409 | Existing |
 
@@ -500,8 +626,11 @@ The whole feature is delivered together (PDR-007 §9). Steps are for review, not
 3. Counter use cases and routes (§5.1 except accounting), `SqlCounterDayQuery`, counter invoice composition.
 4. Migrations 5–6 (backfill and drop) and removal of `retail-sales` (§7.1). Run against a Neon branch with production data; compare with the step 0 baseline.
 5. Migrations 7–12, the purchasing and identity adjustments, and the purchase-order stock (D18).
-6. Accounting context and route, **only after the owner confirms PDR-007 §7 (Q2)**. If the content changes, update PDR-007 §7 and §5.1 first.
-7. Update `docs/architecture`, `docs/data-model`, `docs/flows`, `docs/README.md`.
+6. Decimal quantities: migration 13, `lineTotal.ts`, and every reader of the line value (§2.1). Before accounting, which reads those values.
+7. Accounting, in two parts:
+   a. Closings: migration 14, `CounterClosing`, `ReviewBusinessDays` in one transaction, and the readers of `reviewed_at` / `reviewed_by`. `/business-days` responses do not change.
+   b. Expenses in `sales`, then the `accounting` context, its routes (§5.4), and tests.
+8. Update `docs/architecture`, `docs/data-model`, `docs/flows`, `docs/README.md`.
 
 The UI (SPEC-008) switches in step 3 and removes its old module in step 4. API and UI merge to `main` together.
 
@@ -515,6 +644,14 @@ Port every existing `retail-sales` test case to the new use cases first; they mu
 - Ruta: with a payment rejected; all existing Ruta tests unchanged.
 - Query: day totals with a split sale; one quantity per product with no method; methods with zero omitted.
 - Migration: fixture day with two products, each sold in cash and Nequi, produces counter sales whose per-method totals equal the step 0 baseline.
-- Accounting (after Q2): range bounds inclusive; voided Ruta excluded from totals and counted apart.
+- `lineTotalCents` with a decimal quantity: 1152.2 → 1200, 1106 → 1200, 1100 → 1100, 1150 → 1150, 1150.4 → 1200, 19075 → 19100. With a whole quantity the value is never changed.
+- Counter with decimals: two additions of 0.25 at $4.440 charge 1.200 + 1.200 and the line is worth 2.400; setting the quantity to 0.5 leaves 2.300 and takes 100 off cash; removing takes off the stored value; payments always equal the day's total.
+- Ruta with decimals: the draft total, invoice, and load sheet show the same rounded value; adding to an existing line recalculates it.
+- Migration 13: a line of 0.25 at $76.300 keeps 19.075 after the migration and after reading it.
+- Closings: closing three days creates one closing; if one is already reviewed, nothing is saved; migration 14 groups the fixture days by `(reviewed_at, reviewed_by)` and its `down` restores them.
+- Ruta accounting: grouped by delivery date, bounds inclusive, newest first, drafts and voided excluded, totals equal the sum of the days.
+- `ClosingCash`: the PDR-007 §7.3 example gives −2.000 and 118.000; the first tracked closing suggests 0 and the next suggests 118.000; a corrected opening is stored; put aside above counted, a second record, and a record with an earlier one pending are rejected.
+- Counter accounting: a closing from November 29 to December 2 appears whole in both months; the suggested opening comes from a closing outside the range; a day closed late goes after the closings already made; migrated closings are `NOT_TRACKED` and reject cash; open days are absent; compacted days count as cash.
+- Expenses: several per day; zero amount, blank name, and future date rejected; a closed day rejected; a date without a business day opens it; one that does not count is listed and left out of the total; no route changes or deletes it.
 - Purchase-order stock: GALLETAS Fresa 2, Limón 5, Chocolate 3 → next `GetSupplier` returns those per item and `lastStockQuantity` 10 on the product; while editing, previous values come from the order before; product without variant uses the catalog name; create with stock for a variant without quantity keeps it; negative or decimal rejected and duplicate product rejected (`PURCHASE_STOCK_INVALID`); product not linked rejected (`PRODUCT_NOT_LINKED`); stock without any line rejected (`PURCHASE_ORDER_EMPTY`); PATCH without `stock` keeps it, with `stock` replaces it; last stock comes from the latest order only (null if absent there); a counter sale or a new line never changes it.
 - Architecture test: no import of `contexts/retail-sales` anywhere.

@@ -14,6 +14,8 @@ import { createLoadSheetsRouter } from '@/contexts/fulfillment-output/adapters/i
 import { createInvoicesRouter } from '@/contexts/fulfillment-output/adapters/inbound/http/invoices.route';
 import { createCounterSalesRouter } from '@/contexts/sales/adapters/inbound/http/counterSales.route';
 import { createBusinessDaysRouter } from '@/contexts/sales/adapters/inbound/http/businessDays.route';
+import { createCounterExpensesRouter } from '@/contexts/sales/adapters/inbound/http/counterExpenses.route';
+import { createAccountingRouter } from '@/contexts/accounting/adapters/inbound/http/accounting.route';
 
 function container(): AppContainer {
   return {
@@ -38,6 +40,8 @@ async function start() {
   app.use('/invoices', createInvoicesRouter(c));
   app.use('/counter-sales', createCounterSalesRouter(c));
   app.use('/business-days', createBusinessDaysRouter(c));
+  app.use('/counter-expenses', createCounterExpensesRouter(c));
+  app.use('/accounting', createAccountingRouter(c));
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   return { server, port: (server.address() as AddressInfo).port };
@@ -121,7 +125,15 @@ test('HTTP routers accept a valid call on every route and reject an empty body',
       ['POST', '/counter-sales', { priceList: 'RETAIL', printInvoice: false, items: [{ productId: 'p1', quantity: 1 }], payments: [{ paymentMethodId: '11111111-1111-4111-8111-111111111111', amount: 1500 }] }],
       ['POST', '/counter-sales/items', { priceList: 'RETAIL', productId: 'p1', quantity: 2 }],
       ['PATCH', '/counter-sales/items/p1', { priceList: 'RETAIL', quantity: 3 }],
-      ['DELETE', '/counter-sales/items/p1?priceList=RETAIL']
+      ['DELETE', '/counter-sales/items/p1?priceList=RETAIL'],
+      ['GET', '/counter-expenses?from=2026-12-01&to=2026-12-22'],
+      ['GET', '/counter-expenses?from=2026-12-01&to=2026-12-22&invoiceName=CONSUMIDOR%20FINAL&supplierId=22222222-2222-4222-8222-222222222222&reportedToDian=true&countsInTill=false'],
+      ['POST', '/counter-expenses', { date: '2026-12-22', amount: 1000, invoiceName: 'CONSUMIDOR FINAL', supplierId: '22222222-2222-4222-8222-222222222222', reportedToDian: false, countsInTill: true }],
+      ['PATCH', '/counter-expenses/11111111-1111-4111-8111-111111111111', { date: '2026-12-22', amount: 1000, invoiceName: 'CONSUMIDOR FINAL', supplierId: '22222222-2222-4222-8222-222222222222', reportedToDian: false, countsInTill: true }],
+      ['DELETE', '/counter-expenses/11111111-1111-4111-8111-111111111111'],
+      ['GET', '/accounting/route?from=2026-12-01&to=2026-12-22'],
+      ['GET', '/accounting/counter?from=2026-12-01&to=2026-12-22'],
+      ['POST', '/accounting/closings/11111111-1111-4111-8111-111111111111/cash', { openingBalance: 0, countedCash: 1000, savedCash: 0 }]
     ];
 
     for (const [method, path, body] of ok) {

@@ -56,8 +56,12 @@ export function httpResponse<T>(res: Response, result: Result<T>, successStatus 
 
   if (
     error instanceof DomainError &&
-    (error.code === 'BUSINESS_DAY_CLOSED' ||
-      error.code === 'BUSINESS_DAY_ALREADY_REVIEWED')
+    (      error.code === 'BUSINESS_DAY_CLOSED' ||
+      error.code === 'BUSINESS_DAY_ALREADY_REVIEWED' ||
+      error.code === 'BUSINESS_DAY_EMPTY' ||
+      error.code === 'CLOSING_NOT_TRACKED' ||
+      error.code === 'CLOSING_CASH_ALREADY_RECORDED' ||
+      error.code === 'PREVIOUS_CLOSING_PENDING')
   ) {
     return res.status(409).json({
       success: false,
@@ -74,7 +78,9 @@ export function httpResponse<T>(res: Response, result: Result<T>, successStatus 
       error.code === 'INVALID_PAYMENT_AMOUNT' ||
       error.code === 'INVALID_SALE_QUANTITY' ||
       error.code === 'PRODUCT_WITHOUT_PRICE' ||
-      error.code === 'PAYMENT_METHOD_UNKNOWN')
+      error.code === 'PAYMENT_METHOD_UNKNOWN' ||
+      error.code === 'INVALID_CASH_AMOUNT' ||
+      error.code === 'INVALID_EXPENSE')
   ) {
     return res.status(422).json({
       success: false,

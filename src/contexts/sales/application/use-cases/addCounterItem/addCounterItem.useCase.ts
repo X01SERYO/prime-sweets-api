@@ -10,6 +10,8 @@ import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outb
 import { BusinessDayView, toBusinessDayView } from '@/contexts/sales/application/businessDayView';
 import { counterDayOf, linesOf, saleFromLines } from '@/contexts/sales/application/counterList';
 import { BusinessDayClosedError } from '@/contexts/sales/domain/errors/businessDayClosed.error';
+import { InvalidBusinessDateError } from '@/contexts/sales/domain/errors/invalidBusinessDate.error';
+import { resolveCounterDate } from '@/contexts/sales/application/counterBusinessDate';
 import { CustomerNotFoundForSaleError } from '@/contexts/sales/domain/errors/customerNotFoundForSale.error';
 import { InvalidSaleQuantityError } from '@/contexts/sales/domain/errors/invalidSaleQuantity.error';
 import { PaymentMethodUnknownError } from '@/contexts/sales/domain/errors/paymentMethodUnknown.error';
@@ -24,6 +26,7 @@ export type AddCounterItemDto = {
   priceList: PriceList;
   productId: string;
   quantity: number;
+  businessDate?: string;
 };
 
 export class AddCounterItemUseCase {
@@ -41,14 +44,17 @@ export class AddCounterItemUseCase {
     try {
       if (!isCounterQuantity(dto.quantity, dto.priceList)) return Result.fail(new InvalidSaleQuantityError());
       const today = this.calendar.today();
-      const day = await this.days.openIfAbsent(today);
-      if (!day.isEditable(today)) return Result.fail(new BusinessDayClosedError());
+      const date = resolveCounterDate(dto.businessDate, today);
+      if (!date) return Result.fail(new InvalidBusinessDateError(dto.businessDate ?? today));
+      const day = date === today ? await this.days.openIfAbsent(date) : await this.days.findByDate(date);
+      const latestClosingId = await this.days.latestClosingId();
+      if (!day || !day.isEditable(today, latestClosingId)) return Result.fail(new BusinessDayClosedError());
       const cash = await this.methods.findActiveByCode('CASH');
       if (!cash) return Result.fail(new PaymentMethodUnknownError());
       const customerId = await this.consumers.customerId();
       if (!customerId) return Result.fail(new CustomerNotFoundForSaleError(FINAL_CONSUMER.documentNumber));
 
-      const stored = await this.sales.listByDates([today]);
+      const stored = await this.sales.listByDates([date]);
       const frozen = linesOf(stored, dto.priceList);
       const existing = frozen.find(line => line.productId === dto.productId);
       const snapshot = existing
@@ -57,7 +63,7 @@ export class AddCounterItemUseCase {
       if (!snapshot) return Result.fail(new ProductNotFoundForCounterError(dto.productId));
       if (!(snapshot.unitPrice > 0)) return Result.fail(new ProductWithoutPriceError());
 
-      const next = counterDayOf(day, stored, dto.priceList).addCash(
+      const next = counterDayOf(day, stored, dto.priceList, latestClosingId).addCash(
         today,
         { productId: dto.productId, quantity: dto.quantity, unitPriceCents: toCents(snapshot.unitPrice) },
         cash.id
@@ -84,14 +90,14 @@ export class AddCounterItemUseCase {
         sellerId: dto.sellerId,
         customerId,
         priceList: dto.priceList,
-        businessDate: today,
+        businessDate: date,
         lines: nextLines,
         pools: next.payments,
         methods: methods.some(method => method.id === cash.id) ? methods : [...methods, cash],
         now: new Date()
       });
-      await this.sales.replacePriceList(today, dto.priceList, rebuilt ? [rebuilt] : []);
-      return Result.ok(toBusinessDayView(today, day, await this.sales.listByDates([today]), today, null));
+      await this.sales.replacePriceList(date, dto.priceList, rebuilt ? [rebuilt] : []);
+      return Result.ok(toBusinessDayView(date, day, await this.sales.listByDates([date]), today, null, latestClosingId));
     } catch (error) {
       if (error instanceof DomainError) return Result.fail(error);
       throw error;

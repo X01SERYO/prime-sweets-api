@@ -48,6 +48,7 @@ export type BusinessDayView = {
 export type BusinessDaySummary = {
   businessDate: string;
   status: BusinessDayStatus;
+  editable: boolean;
   total: number;
   profit: number;
   byMethod: MethodTotal[];
@@ -123,7 +124,8 @@ export function toBusinessDayView(
   day: BusinessDay | null,
   sales: CounterSaleRecord[],
   today: string,
-  reviewedByName: string | null
+  reviewedByName: string | null,
+  latestClosingId: string | null = null
 ): BusinessDayView {
   const retailProducts = productsOf(sales, 'RETAIL');
   const wholesaleProducts = productsOf(sales, 'WHOLESALE');
@@ -137,7 +139,7 @@ export function toBusinessDayView(
   return {
     businessDate,
     status,
-    editable: (day ?? BusinessDay.open(businessDate)).isEditable(today),
+    editable: (day ?? BusinessDay.open(businessDate)).isEditable(today, latestClosingId),
     reviewedAt: day?.reviewedAt?.toISOString() ?? null,
     reviewedByName,
     totals: {
@@ -154,12 +156,15 @@ export function toBusinessDayView(
 export function toBusinessDaySummary(
   day: BusinessDay,
   sales: CounterSaleRecord[],
-  reviewedByName: string | null
+  reviewedByName: string | null,
+  today: string,
+  latestClosingId: string | null
 ): BusinessDaySummary {
-  const view = toBusinessDayView(day.businessDate, day, sales, day.businessDate, reviewedByName);
+  const view = toBusinessDayView(day.businessDate, day, sales, today, reviewedByName, latestClosingId);
   return {
     businessDate: day.businessDate,
     status: day.status,
+    editable: view.editable,
     total: view.totals.total,
     profit: view.totals.profit,
     byMethod: view.totals.byMethod,

@@ -4,7 +4,7 @@
 
 **Sources:** `UpdateProductUseCase`, `InProcessProductAlegraSyncService`, `SyncProductItemUseCase`, `AlegraHttpClient`, `TypeOrmProductRepository`.
 
-The class and sequence diagrams below cover product update and Alegra sync. Customers, Sales Day, sales, Load Sheet, invoice listing, and invoice generation are implemented and described in [flows](../flows/README.md).
+The class and sequence diagrams below cover product update and Alegra sync. Customers, Ruta sales, counter sales, expenses, accounting, Load Sheet, invoice listing, and invoice generation are implemented and described in [flows](../flows/README.md).
 
 ## Dependencies
 
@@ -109,24 +109,30 @@ sequenceDiagram
 
 `UpdateProduct` accepts `name`, `wholesalePrice`, and/or `retailPrice` only. It does not change cost, brand, units, pack, or `alegraId`.
 
-Sales Day transitions, sale confirmation, and invoice-number allocation are implemented and described in [flows](../flows/README.md). Invoice listing and invoice document generation are implemented. The UI prints those documents with the Windows print dialog. This API has no printer adapter.
+Ruta sale confirmation and invoice-number allocation are implemented and described in [flows](../flows/README.md). Invoice listing and invoice document generation are implemented. The UI prints those documents with the Windows print dialog. This API has no printer adapter.
 
 ## Load Sheet generation
 
-**Sources:** `GenerateLoadSheetUseCase`, `LoadSheet.compose`, `SalesDayClosureAdapter`, `ConfirmedSaleItemsAdapter`, `CatalogProductDisplayAdapter`.
+**Sources:** `GenerateLoadSheetUseCase`, `LoadSheet.compose`, sale, catalog, and company-profile adapters.
 
-`GET /load-sheets/:salesDayId` calls `GenerateLoadSheetUseCase`. The use case reads a Sales Day closure view, confirmed sale-item contributions, and Catalog display fields through fulfillment outbound ports. It does not import `Sale`, `Product`, or `SalesDay` into the fulfillment domain, and it does not write to Sales tables.
+`GET /load-sheets?deliveryDate=` calls `GenerateLoadSheetUseCase`. The use case reads confirmed Ruta sales for that delivery date and Catalog display fields through fulfillment outbound ports. It does not import `Sale` or `Product` into the fulfillment domain, and it does not write to Sales tables.
 
-`LoadSheet.compose` groups contributions by `productId`, sums quantity, total price, and profit, and fills brand and name from the Catalog display. The transaction-time `itemName` is dropped in `ConfirmedSaleItemsAdapter` before it reaches the domain.
+`LoadSheet.compose` groups contributions by `productId`, sums quantity, total price, and profit, and fills brand and name from the Catalog display.
 
 ## Invoice listing
 
-**Sources:** `ListInvoicesUseCase`, `InvoiceQueryAdapter`, `SalesDayClosureAdapter`.
+**Sources:** `ListInvoicesUseCase`, `InvoiceQueryAdapter`.
 
-`GET /invoices?salesDayId=` calls `ListInvoicesUseCase`. The use case checks that the Sales Day exists and reads invoice summaries through `InvoiceQuery`. The adapter keeps `CONFIRMED` and `VOIDED` sales that already have an invoice number. It does not write to Sales tables and does not render an invoice document.
+`GET /invoices?deliveryDate=` calls `ListInvoicesUseCase`. The adapter keeps `CONFIRMED` and `VOIDED` sales that already have an invoice number. It does not write to Sales tables and does not render an invoice document.
 
 ## Invoice document
 
 **Sources:** `GenerateInvoiceUseCase`, `InvoiceDocument.compose`, `InvoiceSaleAdapter`, `InvoiceCustomerAdapter`, `EnvCompanyProfileAdapter`.
 
-`GET /invoices/:saleId` calls `GenerateInvoiceUseCase`. The use case loads a sale projection, a customer projection, and the company profile. `InvoiceDocument.compose` copies each SaleItem `itemName` into the product column and keeps the existing invoice number. The fulfillment domain does not import `Sale` or `Customer`, and the use case does not save the sale.
+`GET /invoices/:saleId` calls `GenerateInvoiceUseCase`. The use case loads a sale projection, a customer projection, and the company profile. `InvoiceDocument.compose` copies each sale line `itemName` into the product column and keeps the existing invoice number. The fulfillment domain does not import `Sale` or `Customer`, and the use case does not save the sale.
+
+## Counter sale and closing cash
+
+**Sources:** `RecordCounterSaleUseCase`, `lineTotalCents`, `assertPayments`, `ReviewBusinessDaysUseCase`, `RecordClosingCashUseCase`, `ClosingCash`.
+
+`POST /counter-sales` stores one `CONFIRMED` counter sale with lines and payments. Line totals use `lineTotalCents`. Payments must add up to that total. `POST /business-days/review` creates one `CounterClosing` with `cashTracked: true` and marks the selected days `REVIEWED`. `POST /accounting/closings/:id/cash` inserts one `closing_cash` row. Difference and balance are computed in `ClosingCash` and returned with the stored amounts.

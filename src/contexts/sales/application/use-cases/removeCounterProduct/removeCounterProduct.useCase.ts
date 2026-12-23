@@ -9,6 +9,8 @@ import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outb
 import { BusinessDayView, toBusinessDayView } from '@/contexts/sales/application/businessDayView';
 import { counterDayOf, linesOf, saleFromLines } from '@/contexts/sales/application/counterList';
 import { BusinessDayClosedError } from '@/contexts/sales/domain/errors/businessDayClosed.error';
+import { InvalidBusinessDateError } from '@/contexts/sales/domain/errors/invalidBusinessDate.error';
+import { resolveCounterDate } from '@/contexts/sales/application/counterBusinessDate';
 import { CounterProductNotFoundError } from '@/contexts/sales/domain/errors/counterProductNotFound.error';
 import { CustomerNotFoundForSaleError } from '@/contexts/sales/domain/errors/customerNotFoundForSale.error';
 import { PriceList } from '@/contexts/sales/domain/priceList';
@@ -28,21 +30,25 @@ export class RemoveCounterProductUseCase {
   async run(
     sellerId: string,
     productId: string,
-    priceList: PriceList
+    priceList: PriceList,
+    businessDate?: string
   ): Promise<Result<{ day: BusinessDayView; removed: { byMethod: { code: string; name: string; amount: number }[]; total: number } }>> {
     try {
       const today = this.calendar.today();
-      const day = await this.days.findByDate(today);
-      if (!day || !day.isEditable(today)) return Result.fail(new BusinessDayClosedError());
+      const date = resolveCounterDate(businessDate, today);
+      if (!date) return Result.fail(new InvalidBusinessDateError(businessDate ?? today));
+      const day = await this.days.findByDate(date);
+      const latestClosingId = await this.days.latestClosingId();
+      if (!day || !day.isEditable(today, latestClosingId)) return Result.fail(new BusinessDayClosedError());
       const customerId = await this.consumers.customerId();
       if (!customerId) return Result.fail(new CustomerNotFoundForSaleError(FINAL_CONSUMER.documentNumber));
 
-      const stored = await this.sales.listByDates([today]);
+      const stored = await this.sales.listByDates([date]);
       const frozen = linesOf(stored, priceList);
       if (!frozen.some(line => line.productId === productId)) {
         return Result.fail(new CounterProductNotFoundError());
       }
-      const change = counterDayOf(day, stored, priceList).removeProduct(today, productId);
+      const change = counterDayOf(day, stored, priceList, latestClosingId).removeProduct(today, productId);
       const nextLines = change.lines.map(line => {
         const known = frozen.find(item => item.storedLineId === line.storedLineId)!;
         return { ...known, quantity: line.quantity, amountCents: line.amountCents };
@@ -53,20 +59,23 @@ export class RemoveCounterProductUseCase {
         sellerId,
         customerId,
         priceList,
-        businessDate: today,
+        businessDate: date,
         lines: nextLines,
         pools: change.pools,
         methods,
         now: new Date()
       });
-      await this.sales.replacePriceList(today, priceList, rebuilt ? [rebuilt] : []);
+      await this.sales.replacePriceList(date, priceList, rebuilt ? [rebuilt] : []);
+      if ((await this.sales.listByDates([date])).length === 0) {
+        await this.days.deleteIfIdle(date);
+      }
       const removed = change.removed.map(item => ({
         code: item.code,
         name: methods.find(method => method.code === item.code)?.name ?? item.code,
         amount: fromCents(item.amountCents)
       }));
       return Result.ok({
-        day: toBusinessDayView(today, day, await this.sales.listByDates([today]), today, null),
+        day: toBusinessDayView(date, day, await this.sales.listByDates([date]), today, null, latestClosingId),
         removed: {
           byMethod: removed,
           total: Math.round(removed.reduce((sum, item) => sum + item.amount, 0) * 100) / 100

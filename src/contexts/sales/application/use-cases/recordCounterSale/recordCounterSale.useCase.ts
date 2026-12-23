@@ -9,6 +9,8 @@ import { FinalConsumerQuery } from '@/contexts/sales/application/ports/outbound/
 import { PaymentMethodRepository } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
 import { BusinessDayView, toBusinessDayView } from '@/contexts/sales/application/businessDayView';
 import { BusinessDayClosedError } from '@/contexts/sales/domain/errors/businessDayClosed.error';
+import { InvalidBusinessDateError } from '@/contexts/sales/domain/errors/invalidBusinessDate.error';
+import { resolveCounterDate } from '@/contexts/sales/application/counterBusinessDate';
 import { CustomerNotFoundForSaleError } from '@/contexts/sales/domain/errors/customerNotFoundForSale.error';
 import { InvalidSaleQuantityError } from '@/contexts/sales/domain/errors/invalidSaleQuantity.error';
 import { PaymentMethodUnknownError } from '@/contexts/sales/domain/errors/paymentMethodUnknown.error';
@@ -28,6 +30,7 @@ export type RecordCounterSaleDto = {
   printInvoice: boolean;
   items: { productId: string; quantity: number }[];
   payments: { paymentMethodId: string; amount: number }[];
+  businessDate?: string;
 };
 
 export class RecordCounterSaleUseCase {
@@ -48,8 +51,11 @@ export class RecordCounterSaleUseCase {
         return Result.fail(new InvalidSaleQuantityError());
       }
       const today = this.calendar.today();
-      const day = await this.days.openIfAbsent(today);
-      if (!day.isEditable(today)) return Result.fail(new BusinessDayClosedError());
+      const date = resolveCounterDate(dto.businessDate, today);
+      if (!date) return Result.fail(new InvalidBusinessDateError(dto.businessDate ?? today));
+      const day = date === today ? await this.days.openIfAbsent(date) : await this.days.findByDate(date);
+      const latestClosingId = await this.days.latestClosingId();
+      if (!day || !day.isEditable(today, latestClosingId)) return Result.fail(new BusinessDayClosedError());
 
       const customerId = await this.consumers.customerId();
       if (!customerId) return Result.fail(new CustomerNotFoundForSaleError(FINAL_CONSUMER.documentNumber));
@@ -103,7 +109,7 @@ export class RecordCounterSaleUseCase {
         sellerId: dto.sellerId,
         customerId,
         priceList: dto.priceList,
-        businessDate: today,
+        businessDate: date,
         lines,
         payments: payments.map(({ amountCents: _amountCents, payment: _payment, ...payment }) => payment),
         totalAmount: totalCents / 100,
@@ -112,7 +118,7 @@ export class RecordCounterSaleUseCase {
         confirmedAt: now
       });
 
-      const stored = await this.sales.listByDates([today]);
+      const stored = await this.sales.listByDates([date]);
       const profile = dto.printInvoice ? await this.company.get() : null;
       const invoice = profile
         ? InvoiceDocument.compose({
@@ -124,7 +130,7 @@ export class RecordCounterSaleUseCase {
             },
             invoiceNumber: '',
             saleDate: now.toISOString(),
-            deliveryDate: today,
+            deliveryDate: date,
             lines: lines.map(line => ({
               productId: line.productId,
               itemName: line.productName,
@@ -136,7 +142,7 @@ export class RecordCounterSaleUseCase {
         : null;
 
       return Result.ok({
-        day: toBusinessDayView(today, day, stored, today, null),
+        day: toBusinessDayView(date, day, stored, today, null, latestClosingId),
         invoice
       });
     } catch (error) {

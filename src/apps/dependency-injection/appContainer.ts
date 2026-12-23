@@ -49,6 +49,13 @@ import { RemoveCounterProductUseCase } from '@/contexts/sales/application/use-ca
 import { GetBusinessDayUseCase } from '@/contexts/sales/application/use-cases/getBusinessDay/getBusinessDay.useCase';
 import { ListBusinessDaysUseCase } from '@/contexts/sales/application/use-cases/listBusinessDays/listBusinessDays.useCase';
 import { ReviewBusinessDaysUseCase } from '@/contexts/sales/application/use-cases/reviewBusinessDays/reviewBusinessDays.useCase';
+import { AddCounterExpenseUseCase } from '@/contexts/sales/application/use-cases/addCounterExpense/addCounterExpense.useCase';
+import { ListCounterExpensesUseCase } from '@/contexts/sales/application/use-cases/listCounterExpenses/listCounterExpenses.useCase';
+import { UpdateCounterExpenseUseCase } from '@/contexts/sales/application/use-cases/updateCounterExpense/updateCounterExpense.useCase';
+import { DeleteCounterExpenseUseCase } from '@/contexts/sales/application/use-cases/deleteCounterExpense/deleteCounterExpense.useCase';
+import { GetRouteAccountingUseCase } from '@/contexts/accounting/application/use-cases/getRouteAccounting/getRouteAccounting.useCase';
+import { GetCounterAccountingUseCase } from '@/contexts/accounting/application/use-cases/getCounterAccounting/getCounterAccounting.useCase';
+import { RecordClosingCashUseCase } from '@/contexts/accounting/application/use-cases/recordClosingCash/recordClosingCash.useCase';
 
 export interface AppContainer {
   get(id: 'identity.application.login_use_case'): LoginUseCase;
@@ -90,6 +97,13 @@ export interface AppContainer {
   get(id: 'sales.application.get_business_day_use_case'): GetBusinessDayUseCase;
   get(id: 'sales.application.list_business_days_use_case'): ListBusinessDaysUseCase;
   get(id: 'sales.application.review_business_days_use_case'): ReviewBusinessDaysUseCase;
+  get(id: 'sales.application.add_counter_expense_use_case'): AddCounterExpenseUseCase;
+  get(id: 'sales.application.list_counter_expenses_use_case'): ListCounterExpensesUseCase;
+  get(id: 'sales.application.update_counter_expense_use_case'): UpdateCounterExpenseUseCase;
+  get(id: 'sales.application.delete_counter_expense_use_case'): DeleteCounterExpenseUseCase;
+  get(id: 'accounting.application.get_route_accounting_use_case'): GetRouteAccountingUseCase;
+  get(id: 'accounting.application.get_counter_accounting_use_case'): GetCounterAccountingUseCase;
+  get(id: 'accounting.application.record_closing_cash_use_case'): RecordClosingCashUseCase;
   get(id: 'purchasing.application.list_suppliers_use_case'): ListSuppliersUseCase;
   get(id: 'purchasing.application.create_supplier_use_case'): CreateSupplierUseCase;
   get(id: 'purchasing.application.rename_supplier_use_case'): RenameSupplierUseCase;

@@ -57,7 +57,7 @@ export class TypeOrmSaleRepository implements SaleRepository, SaleBatch {
   async findById(id: string): Promise<Sale | null> {
     const entity = await this.repository.findOne({
       where: { id, channel: 'ROUTE' },
-      relations: ['items'],
+      relations: ['items', 'invoice'],
       order: { items: { createdAt: 'DESC' } }
     });
 
@@ -66,7 +66,10 @@ export class TypeOrmSaleRepository implements SaleRepository, SaleBatch {
   }
 
   async list(filters?: ListSalesFilters): Promise<Sale[]> {
-    const query = this.repository.createQueryBuilder('sale').leftJoinAndSelect('sale.items', 'item');
+    const query = this.repository
+      .createQueryBuilder('sale')
+      .leftJoinAndSelect('sale.items', 'item')
+      .leftJoinAndSelect('sale.invoice', 'invoice');
     query.andWhere("sale.channel = 'ROUTE'");
 
     if (filters?.deliveryDate) {

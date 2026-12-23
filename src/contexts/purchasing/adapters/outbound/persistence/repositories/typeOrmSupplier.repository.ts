@@ -21,12 +21,24 @@ export class TypeOrmSupplierRepository implements SupplierRepository {
       .getRepository(SupplierEntity)
       .createQueryBuilder('supplier')
       .leftJoin(SupplierProductEntity, 'product', 'product.supplierId = supplier.id')
+      .leftJoin(
+        qb =>
+          qb
+            .from('purchase_orders', 'purchase')
+            .select('purchase.supplier_id', 'supplier_id')
+            .addSelect('MAX(purchase.created_at)', 'latest_order_at')
+            .where('EXISTS (SELECT 1 FROM purchase_order_lines line WHERE line.purchase_order_id = purchase.id)')
+            .groupBy('purchase.supplier_id'),
+        'latest',
+        'latest.supplier_id = supplier.id'
+      )
       .select('supplier.id', 'id')
       .addSelect('supplier.name', 'name')
       .addSelect('COUNT(product.productId)', 'productCount')
       .groupBy('supplier.id')
       .addGroupBy('supplier.name')
-      .orderBy('supplier.name', 'ASC')
+      .orderBy('MAX(latest.latest_order_at)', 'DESC', 'NULLS LAST')
+      .addOrderBy('supplier.name', 'ASC')
       .getRawMany<{ id: string; name: string; productCount: string }>();
 
     const openOrders = await this.dataSource.query(

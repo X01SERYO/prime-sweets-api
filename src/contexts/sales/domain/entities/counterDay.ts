@@ -55,18 +55,20 @@ export class CounterDay {
   private constructor(
     readonly day: BusinessDay,
     private readonly lines: CounterLine[],
-    private readonly pools: Pool[]
+    private readonly pools: Pool[],
+    private readonly latestClosingId: string | null
   ) {}
 
-  static open(businessDate: string): CounterDay {
-    return new CounterDay(BusinessDay.open(businessDate), [], []);
+  static open(businessDate: string, latestClosingId: string | null = null): CounterDay {
+    return new CounterDay(BusinessDay.open(businessDate), [], [], latestClosingId);
   }
 
-  static load(day: BusinessDay, lines: CounterLine[], pools: Pool[]): CounterDay {
+  static load(day: BusinessDay, lines: CounterLine[], pools: Pool[], latestClosingId: string | null = null): CounterDay {
     return new CounterDay(
       day,
       lines.map(line => ({ ...line })),
-      pools.map(pool => ({ ...pool }))
+      pools.map(pool => ({ ...pool })),
+      latestClosingId
     );
   }
 
@@ -76,7 +78,12 @@ export class CounterDay {
     const current = mergedLines.find(item => item.productId === line.productId);
     const added = priced({ ...line, unitPriceCents: current?.unitPriceCents ?? line.unitPriceCents });
     appendLine(mergedLines, added);
-    return new CounterDay(this.day, mergedLines, addToCashPool(this.pools, { paymentMethodId: cashMethodId }, added.amountCents));
+    return new CounterDay(
+      this.day,
+      mergedLines,
+      addToCashPool(this.pools, { paymentMethodId: cashMethodId }, added.amountCents),
+      this.latestClosingId
+    );
   }
 
   get products(): CounterLine[] {
@@ -100,7 +107,7 @@ export class CounterDay {
       if (current) current.amountCents += payment.amountCents;
       else mergedPools.push({ ...payment });
     }
-    return new CounterDay(this.day, mergedLines, mergedPools);
+    return new CounterDay(this.day, mergedLines, mergedPools, this.latestClosingId);
   }
 
   setQuantity(today: string, productId: string, quantity: number, cashMethodId: string): CounterDayChange {
@@ -139,7 +146,7 @@ export class CounterDay {
   }
 
   private assertOpen(today: string): void {
-    if (!this.day.isEditable(today)) {
+    if (!this.day.isEditable(today, this.latestClosingId)) {
       throw new BusinessDayClosedError();
     }
   }

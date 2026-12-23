@@ -10,6 +10,8 @@ import { createInvoicesRouter } from '@/contexts/fulfillment-output/adapters/inb
 import { createAuthRouter } from '@/contexts/identity/adapters/inbound/http/auth.route';
 import { createCounterSalesRouter } from '@/contexts/sales/adapters/inbound/http/counterSales.route';
 import { createBusinessDaysRouter } from '@/contexts/sales/adapters/inbound/http/businessDays.route';
+import { createCounterExpensesRouter } from '@/contexts/sales/adapters/inbound/http/counterExpenses.route';
+import { createAccountingRouter } from '@/contexts/accounting/adapters/inbound/http/accounting.route';
 import { createPurchaseOrdersRouter } from '@/contexts/purchasing/adapters/inbound/http/purchaseOrders.route';
 import { createSuppliersRouter } from '@/contexts/purchasing/adapters/inbound/http/suppliers.route';
 import { requireSession } from '@/apps/middlewares/requireSession';
@@ -28,6 +30,8 @@ export function registerRoutes(app: Application, container: AppContainer) {
   app.use('/payment-methods', session, createPaymentMethodsRouter(container));
   app.use('/counter-sales', session, createCounterSalesRouter(container));
   app.use('/business-days', session, createBusinessDaysRouter(container));
+  app.use('/counter-expenses', session, createCounterExpensesRouter(container));
+  app.use('/accounting', session, createAccountingRouter(container));
   app.use('/suppliers', session, createSuppliersRouter(container));
   app.use('/purchase-orders', session, createPurchaseOrdersRouter(container));
   app.use('/load-sheets', session, createLoadSheetsRouter(container));

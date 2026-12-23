@@ -60,7 +60,12 @@ export function poolsOf(sales: CounterSaleRecord[], priceList: PriceList): Pool[
   return [...pools.values()];
 }
 
-export function counterDayOf(day: BusinessDay, sales: CounterSaleRecord[], priceList: PriceList): CounterDay {
+export function counterDayOf(
+  day: BusinessDay,
+  sales: CounterSaleRecord[],
+  priceList: PriceList,
+  latestClosingId: string | null = null
+): CounterDay {
   return CounterDay.load(
     day,
     linesOf(sales, priceList).map(line => ({
@@ -70,7 +75,8 @@ export function counterDayOf(day: BusinessDay, sales: CounterSaleRecord[], price
       amountCents: line.amountCents,
       storedLineId: line.storedLineId
     })),
-    poolsOf(sales, priceList)
+    poolsOf(sales, priceList),
+    latestClosingId
   );
 }
 

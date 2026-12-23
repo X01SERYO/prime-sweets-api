@@ -4,6 +4,7 @@ import { PriceList } from '@/contexts/sales/domain/priceList';
 import { isCounterQuantity } from '@/contexts/sales/domain/services/saleQuantity';
 
 const priceList = z.enum(['RETAIL', 'WHOLESALE']);
+const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional();
 const quantityMessage = 'quantity must be an integer of at least 1, or a positive wholesale quantity with up to 3 decimals';
 
 function rejectQuantity(quantity: number, list: PriceList, ctx: z.RefinementCtx, path: (string | number)[]): void {
@@ -23,7 +24,8 @@ export const recordCounterSaleSchema: RequestValidationSchema = {
     payments: z.array(z.object({
       paymentMethodId: z.uuid(),
       amount: z.number()
-    })).min(1)
+    })).min(1),
+    businessDate
   }).superRefine((data, ctx) => {
     data.items.forEach((item, index) => rejectQuantity(item.quantity, data.priceList, ctx, ['items', index, 'quantity']));
   })
@@ -33,7 +35,8 @@ export const addCounterItemSchema: RequestValidationSchema = {
   body: z.object({
     priceList,
     productId: z.string().trim().min(1),
-    quantity: z.number()
+    quantity: z.number(),
+    businessDate
   }).superRefine((data, ctx) => rejectQuantity(data.quantity, data.priceList, ctx, ['quantity']))
 };
 
@@ -43,7 +46,8 @@ export const setCounterItemQuantitySchema: RequestValidationSchema = {
   }),
   body: z.object({
     priceList,
-    quantity: z.number()
+    quantity: z.number(),
+    businessDate
   }).superRefine((data, ctx) => rejectQuantity(data.quantity, data.priceList, ctx, ['quantity']))
 };
 
@@ -52,6 +56,7 @@ export const removeCounterProductSchema: RequestValidationSchema = {
     productId: z.string().trim().min(1)
   }),
   query: z.object({
-    priceList
+    priceList,
+    businessDate
   })
 };

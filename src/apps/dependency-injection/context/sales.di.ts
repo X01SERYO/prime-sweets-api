@@ -21,6 +21,13 @@ import { ListSalesUseCase } from '@/contexts/sales/application/use-cases/listSal
 import { ListPaymentMethodsUseCase } from '@/contexts/sales/application/use-cases/listPaymentMethods/listPaymentMethods.useCase';
 import { TypeOrmPaymentMethodRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmPaymentMethod.repository';
 import { TypeOrmBusinessDayRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmBusinessDay.repository';
+import { TypeOrmCounterClosingRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmCounterClosing.repository';
+import { TypeOrmCounterExpenseRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmCounterExpense.repository';
+import { ExpenseSupplierAdapter } from '@/apps/dependency-injection/acl/expenseSupplier.adapter';
+import { AddCounterExpenseUseCase } from '@/contexts/sales/application/use-cases/addCounterExpense/addCounterExpense.useCase';
+import { ListCounterExpensesUseCase } from '@/contexts/sales/application/use-cases/listCounterExpenses/listCounterExpenses.useCase';
+import { UpdateCounterExpenseUseCase } from '@/contexts/sales/application/use-cases/updateCounterExpense/updateCounterExpense.useCase';
+import { DeleteCounterExpenseUseCase } from '@/contexts/sales/application/use-cases/deleteCounterExpense/deleteCounterExpense.useCase';
 import { TypeOrmCounterSaleRepository } from '@/contexts/sales/adapters/outbound/persistence/repositories/typeOrmCounterSale.repository';
 import { CatalogCounterProductSnapshotAdapter } from '@/apps/dependency-injection/acl/catalogCounterProductSnapshot.adapter';
 import { FinalConsumerAdapter } from '@/apps/dependency-injection/acl/finalConsumer.adapter';
@@ -147,6 +154,14 @@ export function registerSalesDependencies(container: ContainerBuilder): void {
     .addArgument(dataSourceRef);
 
   container
+    .register('sales.domain.counter_closing_repository', TypeOrmCounterClosingRepository)
+    .addArgument(dataSourceRef);
+
+  container
+    .register('sales.domain.counter_expense_repository', TypeOrmCounterExpenseRepository)
+    .addArgument(dataSourceRef);
+
+  container
     .register('sales.domain.counter_sale_repository', TypeOrmCounterSaleRepository)
     .addArgument(dataSourceRef);
 
@@ -163,6 +178,7 @@ export function registerSalesDependencies(container: ContainerBuilder): void {
     .addArgument(dataSourceRef);
 
   const businessDaysRef = new Reference('sales.domain.business_day_repository');
+  const closingsRef = new Reference('sales.domain.counter_closing_repository');
   const counterSalesRef = new Reference('sales.domain.counter_sale_repository');
   const counterSnapshotRef = new Reference('sales.infrastructure.counter_product_snapshot');
   const methodsRef = new Reference('sales.domain.payment_method_repository');
@@ -219,10 +235,40 @@ export function registerSalesDependencies(container: ContainerBuilder): void {
     .register('sales.application.list_business_days_use_case', ListBusinessDaysUseCase)
     .addArgument(businessDaysRef)
     .addArgument(counterSalesRef)
-    .addArgument(reviewerRef);
+    .addArgument(reviewerRef)
+    .addArgument(calendarRef);
 
   container
     .register('sales.application.review_business_days_use_case', ReviewBusinessDaysUseCase)
     .addArgument(businessDaysRef)
-    .addArgument(counterSalesRef);
+    .addArgument(counterSalesRef)
+    .addArgument(closingsRef)
+    .addArgument(idsRef);
+
+  container
+    .register('sales.infrastructure.expense_supplier_query', ExpenseSupplierAdapter)
+    .addArgument(new Reference('purchasing.domain.supplier_repository'));
+
+  const expenseSuppliersRef = new Reference('sales.infrastructure.expense_supplier_query');
+
+  container
+    .register('sales.application.add_counter_expense_use_case', AddCounterExpenseUseCase)
+    .addArgument(new Reference('sales.domain.counter_expense_repository'))
+    .addArgument(expenseSuppliersRef)
+    .addArgument(calendarRef)
+    .addArgument(idsRef);
+
+  container
+    .register('sales.application.list_counter_expenses_use_case', ListCounterExpensesUseCase)
+    .addArgument(new Reference('sales.domain.counter_expense_repository'));
+
+  container
+    .register('sales.application.update_counter_expense_use_case', UpdateCounterExpenseUseCase)
+    .addArgument(new Reference('sales.domain.counter_expense_repository'))
+    .addArgument(expenseSuppliersRef)
+    .addArgument(calendarRef);
+
+  container
+    .register('sales.application.delete_counter_expense_use_case', DeleteCounterExpenseUseCase)
+    .addArgument(new Reference('sales.domain.counter_expense_repository'));
 }

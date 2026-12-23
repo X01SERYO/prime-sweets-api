@@ -66,8 +66,9 @@ test('payments must add up to the lines and a method cannot repeat', () => {
 });
 
 test('a reviewed day rejects changes and a second review', () => {
-  const closed = BusinessDay.open(today).review('user-1', new Date('2026-12-10T18:00:00.000Z'));
+  const closed = BusinessDay.open(today).review('closing-1', 'user-1', new Date('2026-12-10T18:00:00.000Z'));
   assert.equal(closed.isEditable(today), false);
-  assert.throws(() => closed.review('user-2', new Date()), BusinessDayAlreadyReviewedError);
+  assert.equal(closed.isEditable(today, 'closing-1'), true);
+  assert.throws(() => closed.review('closing-2', 'user-2', new Date()), BusinessDayAlreadyReviewedError);
   assert.throws(() => CounterDay.open('2026-12-09').removeProduct(today, 'A'), BusinessDayClosedError);
 });

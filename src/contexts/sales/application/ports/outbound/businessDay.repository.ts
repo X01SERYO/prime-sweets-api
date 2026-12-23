@@ -9,4 +9,6 @@ export interface BusinessDayRepository {
     page: number,
     pageSize: number
   ): Promise<{ items: BusinessDay[]; total: number }>;
+  deleteIfIdle(businessDate: string): Promise<void>;
+  latestClosingId(): Promise<string | null>;
 }

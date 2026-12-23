@@ -8,6 +8,7 @@ import { registerFulfillmentOutputDependencies } from './context/fulfillmentOutp
 import { registerAlegraDependencies } from './context/alegra.di';
 import { registerIdentityDependencies } from './context/identity.di';
 import { registerPurchasingDependencies } from './context/purchasing.di';
+import { registerAccountingDependencies } from './context/accounting.di';
 
 export async function buildContainer(): Promise<ContainerBuilder> {
   const container = new ContainerBuilder();
@@ -19,6 +20,7 @@ export async function buildContainer(): Promise<ContainerBuilder> {
   registerCatalogDependencies(container);
   registerCustomerDependencies(container);
   registerSalesDependencies(container);
+  registerAccountingDependencies(container);
   registerPurchasingDependencies(container);
   registerFulfillmentOutputDependencies(container);
   registerAlegraDependencies(container);

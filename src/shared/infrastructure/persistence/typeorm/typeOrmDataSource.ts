@@ -8,6 +8,9 @@ import { CustomerEntity } from '@/contexts/customers/adapters/outbound/persisten
 import { SaleEntity } from '@/contexts/sales/adapters/outbound/persistence/sale.entity';
 import { SalePaymentEntity } from '@/contexts/sales/adapters/outbound/persistence/salePayment.entity';
 import { BusinessDayEntity } from '@/contexts/sales/adapters/outbound/persistence/businessDay.entity';
+import { CounterClosingEntity } from '@/contexts/sales/adapters/outbound/persistence/counterClosing.entity';
+import { CounterExpenseEntity } from '@/contexts/sales/adapters/outbound/persistence/counterExpense.entity';
+import { ClosingCashEntity } from '@/contexts/accounting/adapters/outbound/persistence/closingCash.entity';
 import { InvoiceEntity } from '@/contexts/sales/adapters/outbound/persistence/invoice.entity';
 import { SaleItemEntity } from '@/contexts/sales/adapters/outbound/persistence/saleItem.entity';
 import { InvoiceSequenceEntity } from '@/contexts/sales/adapters/outbound/persistence/invoiceSequence.entity';
@@ -40,6 +43,9 @@ export function createTypeOrmOptions(connectionString?: string): DataSourceOptio
       SaleItemEntity,
       SalePaymentEntity,
       BusinessDayEntity,
+      CounterClosingEntity,
+      CounterExpenseEntity,
+      ClosingCashEntity,
       InvoiceEntity,
       InvoiceSequenceEntity,
       PaymentMethodEntity,

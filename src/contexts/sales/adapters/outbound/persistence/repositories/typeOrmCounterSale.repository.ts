@@ -13,7 +13,7 @@ export class TypeOrmCounterSaleRepository implements CounterSaleRepository {
     const sales = await this.dataSource.query(
       `
       SELECT id, seller_id AS "sellerId", customer_id AS "customerId", price_list AS "priceList",
-             business_date AS "businessDate", total_amount AS "totalAmount", total_cost AS "totalCost",
+             business_date::text AS "businessDate", total_amount AS "totalAmount", total_cost AS "totalCost",
              created_at AS "createdAt", confirmed_at AS "confirmedAt"
       FROM sales
       WHERE channel = 'COUNTER' AND status = 'CONFIRMED' AND business_date = ANY($1::date[])

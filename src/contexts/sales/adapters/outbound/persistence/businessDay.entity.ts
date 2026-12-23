@@ -8,9 +8,6 @@ export class BusinessDayEntity {
   @Column({ type: 'varchar', length: 20, default: 'UNREVIEWED' })
   status!: string;
 
-  @Column({ type: 'timestamptz', name: 'reviewed_at', nullable: true })
-  reviewedAt!: Date | null;
-
-  @Column({ type: 'uuid', name: 'reviewed_by', nullable: true })
-  reviewedBy!: string | null;
+  @Column({ type: 'uuid', name: 'closing_id', nullable: true })
+  closingId!: string | null;
 }

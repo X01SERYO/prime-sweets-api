@@ -103,6 +103,7 @@ erDiagram
         date business_date FK
         numeric amount
         varchar invoice_name
+        varchar supplier
         boolean reported_to_dian
         boolean counts_in_till }
     sales { uuid id PK
@@ -185,11 +186,12 @@ closing_cash                                    -- new, exists once the cash is 
   counted_cash     numeric(12,2) NOT NULL CHECK (counted_cash >= 0)
   saved_cash       numeric(12,2) NOT NULL CHECK (saved_cash >= 0 AND saved_cash <= counted_cash)
 
-counter_expenses                                -- new; never updated or deleted
+counter_expenses                                -- new; updated or deleted only while the day is open
   id                uuid PK
   business_date     date NOT NULL FK business_days(business_date)
   amount            numeric(12,2) NOT NULL CHECK (amount > 0)
   invoice_name      varchar(255) NOT NULL
+  supplier          varchar(255) NULL
   reported_to_dian  boolean NOT NULL
   counts_in_till    boolean NOT NULL
   created_by        uuid NOT NULL FK users(id)
@@ -380,8 +382,9 @@ Each step is its own migration with a working `down` unless marked one-way.
 11. **`NormalizeSupplierProducts`**: add `supplier_item_name` (from `last_item_name`), drop derived columns, add FK.
 12. **`PurchaseOrderStock`**: create `purchase_order_stock`. No backfill (existing orders have no stock).
 13. **`CounterClosingsAndAccounting`**: create `counter_closings`, `closing_cash`, and `counter_expenses`; insert one `counter_closings` row (`cash_tracked = false`) per distinct `(reviewed_at, reviewed_by)` of the reviewed days; set `business_days.closing_id`; raise if a reviewed day has no reviewer or is left without a closing; drop `reviewed_at` and `reviewed_by` and replace the `CHECK`. `down` restores both columns from the closing. Checked read-only on the local backup on 2026-12-21: 20 reviewed days form 12 closings, all with a reviewer.
+14. **`CounterExpenseSupplier`**: add nullable `counter_expenses.supplier`. Existing rows stay null.
 
-Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run 1–13 on a Neon branch, compare the post-checks, then run on `main`.
+Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run 1–14 on a Neon branch, compare the post-checks, then run on `main`.
 
 ## 5. HTTP
 
@@ -449,10 +452,12 @@ All eight `/retail-days` routes, each replaced as shown in the "Replaces" column
 | `GET /accounting/route` | `?from=&to=` | `RouteAccounting` | `GetRouteAccounting` |
 | `GET /accounting/counter` | `?from=&to=` | `CounterAccounting` | `GetCounterAccounting` |
 | `POST /accounting/closings/:id/cash` | `{ openingBalance, countedCash, savedCash }` | `201` `ClosingCash` | `RecordClosingCash` |
-| `GET /counter-expenses` | `?from=&to=` | `{ items: CounterExpense[], total }`, newest first | `ListCounterExpenses` |
-| `POST /counter-expenses` | `{ date, amount, invoiceName, reportedToDian, countsInTill }` | `201` `CounterExpense` | `AddCounterExpense` |
+| `GET /counter-expenses` | `?from=&to=` | `{ items: (CounterExpense & { editable })[], total }`, newest first. `editable` is false when the expense day is reviewed | `ListCounterExpenses` |
+| `POST /counter-expenses` | `{ date, amount, invoiceName, supplier, reportedToDian, countsInTill }` | `201` `CounterExpense` | `AddCounterExpense` |
+| `PATCH /counter-expenses/:id` | same body as create | `CounterExpense` | `UpdateCounterExpense` |
+| `DELETE /counter-expenses/:id` | — | `{ id }` | `DeleteCounterExpense` |
 
-There is no route to change or delete a cash record or an expense (PDR-007 Q14).
+`supplier` is optional free text, trimmed, blank becomes null, at most 255 characters. There is no route to change or delete a cash record (PDR-007 Q14). An expense can be changed or deleted only while its day is open. Moving the date requires both days to be open. A missing id is `EXPENSE_NOT_FOUND` (404).
 
 ```text
 RouteAccounting {
@@ -462,11 +467,12 @@ RouteAccounting {
 }
 CounterAccounting {
   from, to,
-  totals: { sold, profit, byMethod: [{ code, name, total }] },   -- of the closings listed, each one whole
+  totals: { sold, profit, expenses, byMethod: [{ code, name, total }] },   -- of the closings listed, each one whole; expenses is the sum of expensesTotal
+  cashToRecord: Closing | null,                    -- oldest tracked closing without cash, even outside the range
   closings: [{                                     -- newest first
     id, firstDate, lastDate, closedAt, closedByName,
     sold, profit, byMethod: [...],
-    days: [{ date, sold, profit, byMethod: [...] }],      -- newest first
+    days: [{ date, sold, profit, byMethod: [...], expensesTotal }],      -- newest first; expensesTotal leaves out the ones that do not count
     expenses: CounterExpense[], expensesTotal,     -- the total leaves out the ones that do not count
     cashStatus: 'NOT_TRACKED' | 'BLOCKED' | 'PENDING' | 'RECORDED',
     suggestedOpening: number | null,               -- only when PENDING
@@ -474,7 +480,7 @@ CounterAccounting {
   }]
 }
 ClosingCash { openingBalance, countedCash, savedCash, difference, balance }
-CounterExpense { id, date, amount, invoiceName, reportedToDian, countsInTill }
+CounterExpense { id, date, amount, invoiceName, supplier, reportedToDian, countsInTill }
 ```
 
 `NOT_TRACKED`: closed before the release. `BLOCKED`: an earlier closing is still pending.
@@ -495,8 +501,10 @@ CounterExpense { id, date, amount, invoiceName, reportedToDian, countsInTill }
 | `GetRouteAccounting` | accounting | Validate range (`ACCOUNTING_RANGE_INVALID`). Confirmed `ROUTE` sales grouped by delivery date. |
 | `GetCounterAccounting` | accounting | Validate range. Return, whole, every closing with at least one day in range, with its expenses, cash status, and suggested opening (previous balance, or 0 for the first tracked closing). |
 | `RecordClosingCash` | accounting | Closing exists (`CLOSING_NOT_FOUND`), is tracked (`CLOSING_NOT_TRACKED`), has no cash record (`CLOSING_CASH_ALREADY_RECORDED`), and no earlier tracked closing is pending (`PREVIOUS_CLOSING_PENDING`). Amounts 0 or more, up to 2 decimals, put aside not above counted (`INVALID_CASH_AMOUNT`). Insert. |
-| `AddCounterExpense` | sales | Amount > 0, name not blank, date not in the future (`INVALID_EXPENSE`). In one transaction, lock the business day of that date or open it if missing; reviewed → `BUSINESS_DAY_CLOSED`; insert. `ReviewBusinessDays` takes the same lock, so an expense cannot enter a day while it is being closed. |
-| `ListCounterExpenses` | sales | Validate range (`EXPENSE_RANGE_INVALID`). By date, newest first. |
+| `AddCounterExpense` | sales | Amount > 0, `invoiceName` one of `LUZ OMAIRA ARIAS GOMEZ`, `WILBER ORLANDO SILVA ORTIZ`, `CONSUMIDOR FINAL`, optional `supplier` (blank → null, max 255), date not in the future (`INVALID_EXPENSE`). The expense belongs to that date and is summed in the closing that includes the day. In one transaction, lock the business day of that date or open it if missing; reviewed → `BUSINESS_DAY_CLOSED`; insert. `ReviewBusinessDays` takes the same lock, so an expense cannot enter a day while it is being closed. |
+| `UpdateCounterExpense` | sales | Same field rules as create. Missing id → `EXPENSE_NOT_FOUND`. Lock the current day and, if the date changes, the new day; either reviewed → `BUSINESS_DAY_CLOSED`. |
+| `DeleteCounterExpense` | sales | Missing id → `EXPENSE_NOT_FOUND`. Lock the day; reviewed → `BUSINESS_DAY_CLOSED`; delete. |
+| `ListCounterExpenses` | sales | Validate range (`EXPENSE_RANGE_INVALID`). By date, newest first. Each item has `editable`: false when that day is `REVIEWED`. |
 
 ### 6.2 Changed
 
@@ -577,7 +585,7 @@ src/contexts/purchasing/adapters/outbound/persistence/purchaseOrderLine.entity.t
 | `CLOSING_CASH_ALREADY_RECORDED` | 409 | Second cash record of a closing |
 | `PREVIOUS_CLOSING_PENDING` | 409 | An earlier closing has no cash record yet |
 | `INVALID_CASH_AMOUNT` | 422 | Opening, counted, or put aside amount negative or with more than 2 decimals, or put aside above counted |
-| `INVALID_EXPENSE` | 422 | Amount ≤ 0 or more than 2 decimals, blank name, or future date |
+| `INVALID_EXPENSE` | 422 | Amount ≤ 0 or more than 2 decimals, invoice name outside the three fixed options, or future date |
 | `PURCHASE_STOCK_INVALID` | 400 | Stock quantity negative or not whole, or a product + variant repeated in `stock` (D18) |
 | `SALE_NOT_FOUND`, `SALE_NOT_DRAFT` | 404 / 409 | Existing |
 

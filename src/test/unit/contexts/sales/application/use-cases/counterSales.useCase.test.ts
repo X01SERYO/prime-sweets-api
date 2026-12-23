@@ -12,6 +12,9 @@ import {
 } from '@/contexts/sales/application/ports/outbound/counterSale.repository';
 import { CounterProductSnapshot, CounterProductSnapshotProvider } from '@/contexts/sales/application/ports/outbound/counterProductSnapshot.port';
 import { BusinessDay, BusinessDayStatus } from '@/contexts/sales/domain/entities/businessDay';
+import { ReviewBusinessDaysUseCase } from '@/contexts/sales/application/use-cases/reviewBusinessDays/reviewBusinessDays.useCase';
+import { CounterClosing } from '@/contexts/sales/domain/entities/counterClosing';
+import { BusinessDayAlreadyReviewedError } from '@/contexts/sales/domain/errors/businessDayAlreadyReviewed.error';
 import { BusinessDayClosedError } from '@/contexts/sales/domain/errors/businessDayClosed.error';
 import { PaymentsDoNotMatchTotalError } from '@/contexts/sales/domain/errors/paymentsDoNotMatchTotal.error';
 import { ProductNotFoundForCounterError } from '@/contexts/sales/domain/errors/productNotFoundForCounter.error';
@@ -57,6 +60,16 @@ class MemoryDays implements BusinessDayRepository {
   async listByStatus(status: BusinessDayStatus) {
     const items = [...this.rows.values()].filter(day => day.status === status);
     return { items, total: items.length };
+  }
+  async deleteIfIdle(businessDate: string) {
+    const current = this.rows.get(businessDate);
+    if (current?.status === 'UNREVIEWED') this.rows.delete(businessDate);
+  }
+  async latestClosingId() {
+    const reviewed = [...this.rows.values()]
+      .filter(day => day.closingId)
+      .sort((left, right) => right.businessDate.localeCompare(left.businessDate));
+    return reviewed[0]?.closingId ?? null;
   }
 }
 
@@ -121,12 +134,37 @@ test('a missing product and a product without price are rejected', async () => {
   assert.equal(sales.rows.length, 0);
 });
 
-test('a reviewed day rejects new items', async () => {
+test('a reviewed day of an older closing rejects new items', async () => {
   const days = new MemoryDays();
-  days.rows.set(today, BusinessDay.open(today).review('user-1', new Date()));
+  days.rows.set('2026-12-18', BusinessDay.open('2026-12-18').review('closing-old', 'user-1', new Date()));
+  days.rows.set(today, BusinessDay.open(today).review('closing-new', 'user-1', new Date()));
   const add = new AddCounterItemUseCase(days, new MemorySales(), snapshots([chocolate]), methods, consumers, calendar, ids);
-  const result = await add.run({ sellerId: 'seller', priceList: 'RETAIL', productId: 'prod-1', quantity: 1 });
+  const result = await add.run({
+    sellerId: 'seller',
+    priceList: 'RETAIL',
+    productId: 'prod-1',
+    quantity: 1,
+    businessDate: '2026-12-18'
+  });
   assert.equal(result.error instanceof BusinessDayClosedError, true);
+});
+
+test('the latest closed day still accepts more sales', async () => {
+  const days = new MemoryDays();
+  const sales = new MemorySales();
+  days.rows.set('2026-12-19', BusinessDay.open('2026-12-19').review('closing-1', 'user-1', new Date()));
+  const add = new AddCounterItemUseCase(days, sales, snapshots([chocolate]), methods, consumers, calendar, ids);
+  const result = await add.run({
+    sellerId: 'seller',
+    priceList: 'RETAIL',
+    productId: 'prod-1',
+    quantity: 2,
+    businessDate: '2026-12-19'
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.value?.editable, true);
+  assert.equal(result.value?.products.retail[0]?.quantity, 2);
+  assert.equal(sales.rows[0]?.businessDate, '2026-12-19');
 });
 
 test('a split sale lowers cash first and reports the amount removed', async () => {
@@ -246,4 +284,64 @@ test('a wholesale sale stored at its exact value keeps it', async () => {
   const view = toBusinessDayView(today, null, sales.rows, today, null);
   assert.equal(view.totals.wholesale.total, 1110);
   assert.equal(view.totals.wholesale.profit, 360);
+});
+
+test('closing three days creates one closing and an already reviewed day saves nothing', async () => {
+  const days = new MemoryDays();
+  const dates = ['2026-12-18', '2026-12-19', '2026-12-20'];
+  for (const date of dates) days.rows.set(date, BusinessDay.open(date));
+  const sales = new MemorySales();
+  const when = new Date('2026-12-20T15:00:00.000Z');
+  for (const date of dates) {
+    sales.rows.push({
+      id: `sale-${date}`,
+      sellerId: 'seller',
+      customerId: 'consumer-1',
+      priceList: 'RETAIL',
+      businessDate: date,
+      lines: [{ id: `line-${date}`, productId: 'prod-1', productCode: 'A12', brandName: 'Jet', productName: 'Chocolatina', quantity: 1, unitPrice: 1500, unitCost: 1000, createdAt: when }],
+      payments: [{ id: `pay-${date}`, paymentMethodId: 'cash', code: 'CASH', name: 'Efectivo', amount: 1500 }],
+      totalAmount: 1500,
+      totalCost: 1000,
+      createdAt: when,
+      confirmedAt: when
+    });
+  }
+  const closings: { closing: CounterClosing; dates: string[] }[] = [];
+  const review = new ReviewBusinessDaysUseCase(
+    days,
+    sales,
+    {
+      saveWithDays: async (closing, reviewed) => {
+        closings.push({ closing, dates: reviewed.map(day => day.businessDate) });
+        for (const day of reviewed) days.rows.set(day.businessDate, day);
+      }
+    },
+    { next: () => 'closing-1' }
+  );
+
+  const closed = await review.run({ dates, reviewerId: 'user-1' });
+  assert.equal(closed.value?.reviewed, 3);
+  assert.equal(closings.length, 1);
+  assert.deepEqual(closings[0]?.dates, dates);
+  assert.equal(days.rows.get('2026-12-18')?.closingId, 'closing-1');
+  assert.equal(days.rows.get('2026-12-18')?.reviewedBy, 'user-1');
+
+  const again = await review.run({ dates: ['2026-12-18', '2026-12-19'], reviewerId: 'user-1' });
+  assert.equal(again.error instanceof BusinessDayAlreadyReviewedError, true);
+  assert.equal(closings.length, 1);
+});
+
+test('a day with no counter sales cannot be closed', async () => {
+  const days = new MemoryDays();
+  days.rows.set('2026-11-19', BusinessDay.open('2026-11-19'));
+  const review = new ReviewBusinessDaysUseCase(
+    days,
+    new MemorySales(),
+    { saveWithDays: async () => undefined },
+    { next: () => 'closing-1' }
+  );
+  const result = await review.run({ dates: ['2026-11-19'], reviewerId: 'user-1' });
+  assert.equal(result.error instanceof Error && 'code' in result.error ? result.error.code : null, 'BUSINESS_DAY_EMPTY');
+  assert.equal(days.rows.get('2026-11-19')?.status, 'UNREVIEWED');
 });

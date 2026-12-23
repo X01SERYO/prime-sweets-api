@@ -31,7 +31,8 @@ export function createCounterSalesRouter(container: AppContainer) {
         sellerId: res.locals.session.user.id,
         productId: routeParam(req.params.productId),
         priceList: req.body.priceList,
-        quantity: req.body.quantity
+        quantity: req.body.quantity,
+        businessDate: req.body.businessDate
       })
     );
   });
@@ -40,7 +41,12 @@ export function createCounterSalesRouter(container: AppContainer) {
     const useCase = container.get('sales.application.remove_counter_product_use_case');
     return httpResponse(
       res,
-      await useCase.run(res.locals.session.user.id, routeParam(req.params.productId), req.query.priceList as 'RETAIL' | 'WHOLESALE')
+      await useCase.run(
+        res.locals.session.user.id,
+        routeParam(req.params.productId),
+        req.query.priceList as 'RETAIL' | 'WHOLESALE',
+        typeof req.query.businessDate === 'string' ? req.query.businessDate : undefined
+      )
     );
   });
 

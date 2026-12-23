@@ -1,12 +1,10 @@
 ﻿# Business and application flows (current)
 
-**Sources:** HTTP routers, catalog, customer, sales, Load Sheet, invoice list, and invoice generation use cases, `loadAppConfig`, and TypeORM repositories.
+**Sources:** HTTP routers, catalog, customer, sales, accounting, purchasing, Load Sheet, invoice list, and invoice generation use cases, `loadAppConfig`, and TypeORM repositories.
 
 Only flows that exist in code are described as current. Version 1 store-to-store flows from the PDR/SPEC are listed as **pending**; they are not filled in.
 
-Supplier and purchase-order routes are in §10. The column rules are [SPEC-005](../specs/SPEC-005.md).
-
-HTTP mapping for all current flows: success 200 (POST create 201), `NotFoundError` → 404, other `DomainError` → 400, untyped errors → 500. Business routes require a bearer session. A missing or unknown token is `INVALID_SESSION` (401).
+HTTP mapping for all current flows: success 200 (POST create 201), `NotFoundError` → 404, `UnauthorizedError` → 401, a closed day, an already reviewed day, or a cash conflict → 409, payment, quantity, cash, and expense validation → 422, other `DomainError` → 400, untyped errors → 500. Business routes require a bearer session. A missing or unknown token is `INVALID_SESSION` (401). Schema failures are `INVALID_REQUEST_PAYLOAD` (400).
 
 ## 1. Brand CRUD
 
@@ -45,11 +43,11 @@ Required: `alegraId` (non-empty trim). Optional: `name`, `brandId`, `suggestedPr
 1. Reject duplicate `alegraId` (`ProductAlreadyExistsError`).
 2. If `brandId` is set, brand must exist (`BrandNotFoundError`).
 3. Numeric money fields, when present, must be ≥ 0 (`InvalidProductError`).
-4. Persist product and channel prices. A non-blank `name` is stored with `toLocaleUpperCase('es-CO')`. **Does not** call Alegra. The code assumes `alegraId` already identifies an Alegra item.
+4. Persist product and price-list prices. A non-blank `name` is stored with `toLocaleUpperCase('es-CO')`. **Does not** call Alegra. The code assumes `alegraId` already identifies an Alegra item.
 
 ### List / get / search product — `GET /products`, `GET /products/search?q=...`, `GET /products/:id`
 
-- `GET /products`: returns one page (`page`, `pageSize`, optional `q`) ordered by name, with channel prices mapped onto domain fields.
+- `GET /products`: returns one page (`page`, `pageSize`, optional `q`) ordered by name, with price-list prices mapped onto domain fields.
 - `GET /products/search?q=...` (or `GET /products?q=...`): server-side search filtering by product name, brand name, brand code, or `alegraId` using SQL ILIKE, ordered by product name.
 - `GET /products/:id`: returns one product or `ProductNotFoundError`.
 
@@ -131,13 +129,13 @@ Body may include `documentType`, `documentNumber`, `name`, `phone`, `email`, `ad
 
 ## 5. Delivery day
 
-There is no Sales Day. A sale stores `sellerId` (the session user), `businessDate` (the business day it was taken), and `deliveryDate`. Allowed delivery dates are today through Sunday of the current week in `America/Bogota`. A day never locks. A draft cannot be voided. A confirmed sale can be edited or voided on any week.
+There is no Sales Day. A Ruta sale stores `sellerId` (the session user), `businessDate` (the business day it was taken), and `deliveryDate`. Allowed delivery dates are today through Sunday of the current week in `America/Bogota`. A day never locks. A draft cannot be voided. A confirmed sale can be edited or voided on any week.
 
 ### Change delivery date — `PATCH /sales/:id/delivery-date`
 
 1. Same date is a no-op.
 2. A `DRAFT` updates `deliveryDate` in place.
-3. A `CONFIRMED` sale is voided and keeps its invoice number. A new confirmed sale is saved in the same transaction with a new id, the same customer, seller, capture date, and item snapshots, the new delivery date, and the next invoice number for that date. The two rows are not linked.
+3. A `CONFIRMED` sale is voided and keeps its invoice number. A new confirmed sale is saved in the same transaction with a new id, the same customer, seller, business date, and item snapshots, the new delivery date, and the next invoice number for that date. The two rows are not linked.
 4. A `VOIDED` sale is rejected.
 
 ## 6. Sales and invoice numbering
@@ -148,17 +146,19 @@ Body: `customerId`, `deliveryDate`. `sellerId` comes from the session, not the b
 
 1. Reject a delivery date before today or after Sunday (`DELIVERY_DATE_OUT_OF_RANGE`).
 2. Reject an unknown customer.
-3. Persist a `DRAFT` with `businessDate` equal to today.
+3. Persist a `DRAFT` with `channel = ROUTE`, `priceList = WHOLESALE`, and `businessDate` equal to today.
 
 ### Add, update, and remove items
 
 Item commands do not check a day status. Quantity is a positive number with at most 3 decimal places. `itemName` can change only while the sale is `DRAFT`. A confirmed sale cannot be left with zero items. The same product with the same item name accumulates quantity. A different name stays a separate line.
 
+A decimal line total goes up to the next hundred pesos unless the exact value ends in 00 or 50. A whole quantity is not rounded. A sale stored before that rule whose stored total does not match the new line totals keeps the exact value.
+
 ### Confirm — `POST /sales/:id/confirm`
 
 1. The sale must be a `DRAFT` with at least one item.
 2. `allocateNext(deliveryDate)` takes the next number for that delivery date (`001`, `002`, …).
-3. `invoiceBusinessDate` is today (the confirmation date). `saleDate` on the invoice document is `confirmedAt`. `deliveryDate` is stored separately.
+3. The invoice `issuedOn` is today (the confirmation date). `saleDate` on the invoice document is `confirmedAt`. `deliveryDate` is stored separately.
 
 ### Void — `POST /sales/:id/void`
 
@@ -170,7 +170,7 @@ Returns drafts, confirmed sales, and voided sales for that delivery date. Ordere
 
 ## 7. Load Sheet — `GET /load-sheets?deliveryDate=`
 
-Built in memory from `CONFIRMED` items whose sale delivery date matches. Drafts and voided sales contribute nothing. Grouping, catalog names, and price groups are unchanged. The day does not need to be closed.
+Built in memory from `CONFIRMED` Ruta items whose sale delivery date matches. Drafts and voided sales contribute nothing. Grouping, catalog names, and price groups are unchanged. The day does not need to be closed.
 
 ## 8. Invoice list — `GET /invoices?deliveryDate=`
 
@@ -186,35 +186,85 @@ Returns `CONFIRMED` and `VOIDED` sales that already have an invoice number for t
 
 ## 10. Purchase orders
 
-Context `purchasing`. A purchase order does not change stock, sales, invoices, or Alegra.
+Context `purchasing`. A purchase order does not change stock on hand, sales, invoices, or Alegra. Reference stock is stored with the order.
 
-1. `POST /suppliers` stores a trimmed name. `PATCH /suppliers/:id` renames it. `GET /suppliers` returns `id`, `name`, `productCount`, and `latestOrderId` (the order whose `lines` are not null, or null).
-2. `PUT /suppliers/:id/products` replaces the link set. A product that stays keeps `lastQuantity`, `previousQuantity`, and `lastItemName`.
-3. `POST /purchase-orders` snapshots catalog cost and names. The body does not send `unitCost`. Older orders for that supplier have `lines` set to null. `lastQuantity` moves into `previousQuantity`, then `lastQuantity` becomes this order.
-4. `PATCH /purchase-orders/:id` replaces lines of the order that still has lines. Any other order is `PURCHASE_ORDER_NOT_EDITABLE`. `previousQuantity` stays; `lastQuantity` is replaced.
-5. `GET /purchase-orders?supplierId=` returns headers, newest first. `GET /purchase-orders/:id` returns lines only while `hasLines` is true.
+1. `POST /suppliers` stores a trimmed name. `PATCH /suppliers/:id` renames it. `GET /suppliers` returns `id`, `name`, `productCount`, and `latestOrderId` (the latest order that still has lines, or null).
+2. `PUT /suppliers/:id/products` replaces the link set. A product that stays keeps `previousQuantity` and the saved extra names. `GET /suppliers/:id` returns last and previous quantity and last and previous stock per variant.
+3. `POST /purchase-orders` snapshots catalog cost and names. The body does not send `unitCost`. Optional `stock` is one entry per product and variant, whole units, zero or more. Lines and stock of orders older than the latest 3 are deleted. The header stays.
+4. `PATCH /purchase-orders/:id` replaces lines and stock of the latest order. Any other order is `PURCHASE_ORDER_NOT_EDITABLE`.
+5. `GET /purchase-orders?supplierId=` returns headers, newest first. `GET /purchase-orders/:id` returns lines and stock only for the latest order of that supplier.
 
-## Approved target (not in the code yet)
+## 11. Counter sales and business days
 
-Approved 2026-12-10 in [PDR-007](../pdrs/PDR-007.md) and [SPEC-007](../specs/SPEC-007.md). The rules below replace the counter-day behavior when the branch lands. Ruta (§5 to §9) does not change.
+Context `sales`. There is no `/retail-days` route.
 
-### Punto de venta
+### Record a counter sale — `POST /counter-sales`
 
-`POST /counter-sales` records one counter sale with its lines and its payments. Payments must add up to the total. One method or several (cash and Nequi) follow the same rule.
+Body: `priceList`, `printInvoice`, `items`, `payments`.
 
-The day has one money pool per method and price list: the sum of every payment recorded that day with that method, whether it came from a quick add or from a sale with chosen methods. No product belongs to a method.
+1. Today must be editable: today in `America/Bogota` and not reviewed. Otherwise `BUSINESS_DAY_CLOSED` (409).
+2. Retail quantity is a whole number ≥ 1. Wholesale quantity is a positive number with at most 3 decimals.
+3. Each line uses the price of that list. The line total follows the same rounding as Ruta.
+4. Payments must add up to the total. Each amount is positive and a method is not repeated. One method or several follow the same rule.
+5. Persist one `CONFIRMED` sale with `channel = COUNTER`, `deliveryDate = businessDate`, the final-consumer customer, lines, and payments.
+6. If `printInvoice` is true, the response includes an invoice document with an empty number.
 
-While the day is open (today and not reviewed):
+### Day picker — `POST /counter-sales/items`, `PATCH /counter-sales/items/:productId`, `DELETE /counter-sales/items/:productId`
 
-- Adding quantity grows the product line and the cash pool.
-- Lowering a quantity or deleting a product line shrinks the pools, **cash first, then Nequi**. The response reports the amount removed per method and the screen shows it in a toast, for example "Se quitó $6.000 en efectivo y $1.000 por Nequi".
-- Deleting the last line of the day leaves every pool at zero.
+Adding a product pays in cash. Lowering a quantity or deleting a product reduces the day's pools, cash first, then the other methods. The response reports the amount removed per method. The day view is the sum of that day's counter sales. A product has no method of its own.
 
-`POST /business-days/review` only marks the day `REVIEWED`. It deletes nothing, so a closed day keeps its lines and payments. The 13 days that lost their detail did so in an older migration, not at review (PDR-007 Q3).
+### Business day — `GET /business-days/today`, `GET /business-days/:date`, `GET /business-days`
 
-### Purchase orders
+`editable` is true only when the date is today and the status is `UNREVIEWED`. The list is paged by `status`.
 
-`POST /purchase-orders` and `PATCH /purchase-orders/:id` gain an optional `stock` list, one entry per product and variant (whole units, zero or more). `GET /suppliers/:id` returns the last and the previous stock per variant, summed per product. Stock is a reference: no sale and no purchase changes it.
+### Close days — `POST /business-days/review`
+
+Body: `dates` (1 to 50).
+
+1. Every date must exist and still be `UNREVIEWED`. A missing date is 404. An already reviewed date is `BUSINESS_DAY_ALREADY_REVIEWED` (409).
+2. One `CounterClosing` is created with `cashTracked: true`. Each selected day stores that `closing_id` and becomes `REVIEWED`.
+3. Review deletes nothing. A closed day keeps its lines and payments.
+
+## 12. Counter expenses
+
+Context `sales`.
+
+1. `GET /counter-expenses?from=&to=` requires an inclusive range of at most 366 days. Items are newest first. Each item includes `editable`: true when that expense's day is not reviewed. `total` is the sum of expenses with `countsInTill`.
+2. `POST /counter-expenses` stores date, amount, invoice name, optional supplier, DIAN flag, and till flag. Amount must be greater than 0 with at most 2 decimals. Date cannot be after today. Invoice name must be `LUZ OMAIRA ARIAS GOMEZ`, `WILBER ORLANDO SILVA ORTIZ`, or `CONSUMIDOR FINAL`. A blank supplier is stored as null. An invalid expense is `INVALID_EXPENSE` (422).
+3. Create, edit, and delete lock the business day. A reviewed day is `BUSINESS_DAY_CLOSED` (409). If the date moves, both the old day and the new day must be open.
+4. `PATCH /counter-expenses/:id` replaces the stored fields. `DELETE /counter-expenses/:id` removes the row. A missing id is `EXPENSE_NOT_FOUND` (404).
+
+## 13. Accounting
+
+Context `accounting`. Both reads require `from` and `to`, inclusive, at most 366 days. An invalid range is `ACCOUNTING_RANGE_INVALID`.
+
+### Ruta — `GET /accounting/route`
+
+Confirmed `ROUTE` sales grouped by delivery date, newest first. Totals are sold and profit for the range.
+
+### Punto de venta — `GET /accounting/counter`
+
+Every closing that has at least one day in the range is returned whole. Open days do not appear. Each closing has sold, profit, method totals, days, expenses, `expensesTotal`, `cashStatus`, `suggestedOpening`, and `cash`. The response also has `cashToRecord`: the oldest tracked closing that still has no cash, even when that closing is outside the range. It is `null` when every tracked closing already has cash.
+
+`expensesTotal` sums only expenses with `countsInTill`. Range `totals.expenses` is the sum of those closing totals.
+
+Cash status:
+
+| Status | Meaning |
+|---|---|
+| `NOT_TRACKED` | Closing created before cash tracking. Sales and profit only |
+| `RECORDED` | Cash already stored. Difference and balance are computed |
+| `BLOCKED` | The previous tracked closing has no cash yet |
+| `PENDING` | Cash can be recorded. Suggested opening is the previous balance, or 0 if this is the first tracked closing |
+
+### Record cash — `POST /accounting/closings/:id/cash`
+
+Body: `openingBalance`, `countedCash`, `savedCash`.
+
+1. A missing closing is 404. An untracked closing is `CLOSING_NOT_TRACKED` (409). Cash already stored is `CLOSING_CASH_ALREADY_RECORDED` (409). A previous tracked closing without cash is `PREVIOUS_CLOSING_PENDING` (409).
+2. Amounts must be ≥ 0 with at most 2 decimals, and saved cash cannot exceed counted cash. Otherwise `INVALID_CASH_AMOUNT` (422).
+3. Difference = counted − (opening + cash sold − expenses that count in the till). Balance = counted − saved.
+4. The row is inserted once. It is not updated.
 
 ## Pending definition / not implemented
 

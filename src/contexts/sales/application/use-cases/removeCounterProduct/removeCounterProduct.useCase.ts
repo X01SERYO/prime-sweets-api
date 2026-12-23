@@ -44,8 +44,8 @@ export class RemoveCounterProductUseCase {
       }
       const change = counterDayOf(day, stored, priceList).removeProduct(today, productId);
       const nextLines = change.lines.map(line => {
-        const known = frozen.find(item => item.productId === line.productId)!;
-        return { ...known, quantity: line.quantity };
+        const known = frozen.find(item => item.storedLineId === line.storedLineId)!;
+        return { ...known, quantity: line.quantity, amountCents: line.amountCents };
       });
       const methods = await this.methods.listActive();
       const rebuilt = saleFromLines({

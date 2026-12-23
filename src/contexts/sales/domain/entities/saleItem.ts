@@ -1,5 +1,7 @@
 import { InvalidSaleError } from '@/contexts/sales/domain/errors/invalidSale.error';
 import { InvalidQuantityError } from '@/contexts/sales/domain/errors/invalidQuantity.error';
+import { exactLineCents, lineTotalCents } from '@/contexts/sales/domain/services/lineTotal';
+import { fromCents, toCents } from '@/contexts/sales/domain/services/saleQuantity';
 import { itemNames } from '@/shared/domain/itemName';
 
 export function isSellableQuantity(quantity: number): boolean {
@@ -34,7 +36,8 @@ export class SaleItem {
     private _quantity: number,
     readonly unitPrice: number,
     readonly unitCost: number,
-    readonly createdAt: Date
+    readonly createdAt: Date,
+    readonly keepsExactValue: boolean
   ) {}
 
   get productCode(): string {
@@ -54,7 +57,8 @@ export class SaleItem {
   }
 
   get totalPrice(): number {
-    return Math.round(this._quantity * this.unitPrice * 100) / 100;
+    const price = toCents(this.unitPrice);
+    return fromCents(this.keepsExactValue ? exactLineCents(price, this._quantity) : lineTotalCents(price, this._quantity));
   }
 
   get profit(): number {
@@ -71,6 +75,7 @@ export class SaleItem {
     unitPrice: number;
     unitCost: number;
     createdAt?: Date;
+    keepsExactValue?: boolean;
   }): SaleItem {
     const trimmedId = params.id?.trim();
     if (!trimmedId) {
@@ -110,7 +115,23 @@ export class SaleItem {
       params.quantity,
       params.unitPrice,
       params.unitCost,
-      params.createdAt ?? new Date()
+      params.createdAt ?? new Date(),
+      params.keepsExactValue ?? false
+    );
+  }
+
+  withExactValue(): SaleItem {
+    return new SaleItem(
+      this.id,
+      this.productId,
+      this._productCode,
+      this._itemName,
+      this._catalogName,
+      this._quantity,
+      this.unitPrice,
+      this.unitCost,
+      this.createdAt,
+      true
     );
   }
 
@@ -128,7 +149,8 @@ export class SaleItem {
       newQuantity,
       this.unitPrice,
       this.unitCost,
-      this.createdAt
+      this.createdAt,
+      this.keepsExactValue
     );
   }
 
@@ -148,7 +170,8 @@ export class SaleItem {
       this._quantity,
       this.unitPrice,
       this.unitCost,
-      this.createdAt
+      this.createdAt,
+      this.keepsExactValue
     );
   }
 

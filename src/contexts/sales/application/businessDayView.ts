@@ -1,5 +1,7 @@
 import { BusinessDay, BusinessDayStatus } from '@/contexts/sales/domain/entities/businessDay';
 import { PriceList } from '@/contexts/sales/domain/priceList';
+import { chargedLinesOf } from '@/contexts/sales/application/counterList';
+import { fromCents } from '@/contexts/sales/domain/services/saleQuantity';
 import { CounterSaleRecord } from '@/contexts/sales/application/ports/outbound/counterSale.repository';
 
 export type MethodTotal = {
@@ -71,13 +73,13 @@ function productsOf(sales: CounterSaleRecord[], priceList: PriceList): DayProduc
   const products = new Map<string, DayProduct & { createdAt: number }>();
   const lines = sales
     .filter(sale => sale.priceList === priceList)
-    .flatMap(sale => sale.lines)
+    .flatMap(chargedLinesOf)
     .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
 
   for (const line of lines) {
     const current = products.get(line.productId);
-    const lineTotal = roundMoney(line.unitPrice * line.quantity);
-    const lineProfit = line.unitCost == null ? 0 : roundMoney((line.unitPrice - line.unitCost) * line.quantity);
+    const lineTotal = fromCents(line.amountCents);
+    const lineProfit = line.unitCost == null ? 0 : roundMoney(lineTotal - line.unitCost * line.quantity);
     if (!current) {
       products.set(line.productId, {
         productId: line.productId,

@@ -38,3 +38,22 @@ test('SaleMapper round-trips a confirmed sale and rejects an unknown status', ()
   entity.status = 'OTHER';
   assert.throws(() => SaleMapper.toDomain(entity), InvalidSaleError);
 });
+
+test('Ruta rounds new decimal quantities and keeps the value of old sales', () => {
+  const item = (id: string, quantity: number) =>
+    SaleItem.create({ id, productId: id, itemName: id, quantity, unitPrice: 76300, unitCost: 60000 });
+  const draft = Sale.create({
+    id: 's-2', sellerId: 'seller-1', businessDate: '2026-11-14', customerId: 'c-1', deliveryDate: '2026-11-14'
+  }).addItem(item('i-1', 0.25));
+  assert.equal(draft.totalAmount, 19100);
+  assert.equal(draft.totalProfit, 4100);
+
+  const entity = SaleMapper.toEntity(draft);
+  assert.equal(SaleMapper.toDomain(entity).totalAmount, 19100);
+
+  entity.totalAmount = 19075;
+  const old = SaleMapper.toDomain(entity);
+  assert.equal(old.totalAmount, 19075);
+  const edited = SaleMapper.toDomain(SaleMapper.toEntity(old.addItem(item('i-2', 0.25))));
+  assert.equal(edited.totalAmount, 38150);
+});

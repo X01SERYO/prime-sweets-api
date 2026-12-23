@@ -173,7 +173,7 @@ export class Sale {
       const existing = items[existingIndex];
       items[existingIndex] = existing.updateQuantity(existing.quantity + newItem.quantity);
     } else {
-      items.push(newItem);
+      items.push(items.some((item) => item.keepsExactValue) ? newItem.withExactValue() : newItem);
     }
 
     return this.with({ items });

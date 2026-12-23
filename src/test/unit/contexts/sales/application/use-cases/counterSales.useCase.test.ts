@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { toBusinessDayView } from '@/contexts/sales/application/businessDayView';
 import { AddCounterItemUseCase } from '@/contexts/sales/application/use-cases/addCounterItem/addCounterItem.useCase';
 import { RecordCounterSaleUseCase } from '@/contexts/sales/application/use-cases/recordCounterSale/recordCounterSale.useCase';
 import { RemoveCounterProductUseCase } from '@/contexts/sales/application/use-cases/removeCounterProduct/removeCounterProduct.useCase';
@@ -186,4 +187,63 @@ test('raising a quantity adds the difference to cash and wholesale stays apart',
   assert.equal(raised.value?.day.totals.wholesale.total, 12000);
   assert.equal(raised.value?.day.totals.byMethod.find(method => method.code === 'CASH')?.total, 18000);
   assert.equal(raised.value?.removed.total, 0);
+});
+
+function wholesaleSnapshots(unitPrice: number): CounterProductSnapshotProvider {
+  return { getSnapshot: async () => ({ ...chocolate, unitPrice, unitCost: 3000 }) };
+}
+
+test('decimal wholesale quantities are rounded and payments always match the lines', async () => {
+  const days = new MemoryDays();
+  const sales = new MemorySales();
+  const base = { sellerId: 'seller', priceList: 'WHOLESALE' as const, productId: 'prod-1' };
+  const paid = () => sales.rows.flatMap(sale => sale.payments).reduce((sum, payment) => sum + payment.amount, 0);
+  const add = new AddCounterItemUseCase(days, sales, wholesaleSnapshots(4440), methods, consumers, calendar, ids);
+  await add.run({ ...base, quantity: 0.25 });
+  const twice = await add.run({ ...base, quantity: 0.25 });
+  assert.equal(twice.value?.products.wholesale.length, 1);
+  assert.equal(twice.value?.products.wholesale[0]?.quantity, 0.5);
+  assert.equal(twice.value?.products.wholesale[0]?.totalPrice, 2400);
+  assert.equal(twice.value?.totals.wholesale.total, 2400);
+  assert.equal(twice.value?.totals.wholesale.profit, 900);
+  assert.equal(paid(), 2400);
+
+  const set = new SetCounterItemQuantityUseCase(days, sales, methods, consumers, calendar, ids);
+  const raised = await set.run({ ...base, quantity: 0.75 });
+  assert.equal(raised.value?.day.totals.wholesale.total, 3400);
+  assert.equal(paid(), 3400);
+  const lowered = await set.run({ ...base, quantity: 0.5 });
+  assert.equal(lowered.value?.day.totals.wholesale.total, 2300);
+  assert.equal(lowered.value?.removed.total, 1100);
+  assert.equal(paid(), 2300);
+
+  const remove = new RemoveCounterProductUseCase(days, sales, methods, consumers, calendar, ids);
+  const removed = await remove.run('seller', 'prod-1', 'WHOLESALE');
+  assert.equal(removed.value?.removed.total, 2300);
+  assert.equal(paid(), 0);
+});
+
+test('a new wholesale sale with a decimal quantity is paid at its rounded value', async () => {
+  const sales = new MemorySales();
+  const record = new RecordCounterSaleUseCase(new MemoryDays(), sales, wholesaleSnapshots(4440), methods, consumers, calendar, ids, company);
+  const dto = { sellerId: 'seller', priceList: 'WHOLESALE' as const, printInvoice: false, items: [{ productId: 'prod-1', quantity: 0.25 }] };
+  const exact = await record.run({ ...dto, payments: [{ paymentMethodId: 'cash', amount: 1110 }] });
+  assert.equal(exact.error instanceof PaymentsDoNotMatchTotalError, true);
+  const rounded = await record.run({ ...dto, payments: [{ paymentMethodId: 'cash', amount: 1200 }] });
+  assert.equal(rounded.value?.day.totals.wholesale.total, 1200);
+  assert.equal(sales.rows[0]?.totalAmount, 1200);
+});
+
+test('a wholesale sale stored at its exact value keeps it', async () => {
+  const sales = new MemorySales();
+  const when = new Date('2026-12-20T15:00:00.000Z');
+  sales.rows.push({
+    id: 'old', sellerId: 'seller', customerId: 'consumer-1', priceList: 'WHOLESALE', businessDate: today,
+    lines: [{ id: 'l1', productId: 'prod-1', productCode: 'A12', brandName: 'Jet', productName: 'Chocolatina', quantity: 0.25, unitPrice: 4440, unitCost: 3000, createdAt: when }],
+    payments: [{ id: 'p1', paymentMethodId: 'cash', code: 'CASH', name: 'Efectivo', amount: 1110 }],
+    totalAmount: 1110, totalCost: 750, createdAt: when, confirmedAt: when
+  });
+  const view = toBusinessDayView(today, null, sales.rows, today, null);
+  assert.equal(view.totals.wholesale.total, 1110);
+  assert.equal(view.totals.wholesale.profit, 360);
 });

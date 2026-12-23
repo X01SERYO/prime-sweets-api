@@ -15,7 +15,8 @@ import { PaymentMethodUnknownError } from '@/contexts/sales/domain/errors/paymen
 import { ProductNotFoundForCounterError } from '@/contexts/sales/domain/errors/productNotFoundForCounter.error';
 import { ProductWithoutPriceError } from '@/contexts/sales/domain/errors/productWithoutPrice.error';
 import { PriceList } from '@/contexts/sales/domain/priceList';
-import { isCounterQuantity, toCents } from '@/contexts/sales/domain/services/saleQuantity';
+import { lineTotalCents } from '@/contexts/sales/domain/services/lineTotal';
+import { fromCents, isCounterQuantity, toCents } from '@/contexts/sales/domain/services/saleQuantity';
 import { assertPayments } from '@/contexts/sales/domain/services/dayPools';
 import { CompanyProfileQuery } from '@/contexts/fulfillment-output/application/ports/outbound/companyProfileQuery.port';
 import { InvoiceDocument, InvoiceDocumentPrimitives } from '@/contexts/fulfillment-output/domain/entities/invoiceDocument';
@@ -87,7 +88,7 @@ export class RecordCounterSaleUseCase {
           payment
         });
       }
-      const totalCents = lines.reduce((sum, line) => sum + toCents(line.unitPrice * line.quantity), 0);
+      const totalCents = lines.reduce((sum, line) => sum + lineTotalCents(toCents(line.unitPrice), line.quantity), 0);
       assertPayments(
         totalCents,
         payments.map(payment => ({
@@ -129,7 +130,7 @@ export class RecordCounterSaleUseCase {
               itemName: line.productName,
               quantity: line.quantity,
               unitValue: line.unitPrice,
-              totalValue: Math.round(line.unitPrice * line.quantity * 100) / 100
+              totalValue: fromCents(lineTotalCents(toCents(line.unitPrice), line.quantity))
             }))
           }).toPrimitives()
         : null;

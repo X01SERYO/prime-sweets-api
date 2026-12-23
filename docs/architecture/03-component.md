@@ -133,5 +133,5 @@ Approved 2026-12-10 in [ADR-007](../adrs/ADR-007.md) and [SPEC-007](../specs/SPE
 - A counter sale stores its lines and its payments. The day has one pool per payment method and price list (the sum of its payments). Lowering or deleting a product reduces those pools cash first, then Nequi, and the response says how much left each method. No product is tied to a method.
 - `business_days` keeps only the close (`UNREVIEWED` or `REVIEWED`). Reviewing a day deletes nothing.
 - `accounting` is a new context, built last (content confirmed 2026-12-21, PDR-007 §7). It reads Ruta and Punto de venta separately and owns the cash record of each closing. In `sales`, `counter_closings` stores each "Cerrar cuentas" action and `counter_expenses` the expenses of each business day.
-- `sale_lines.line_total` stores the value charged per line. A decimal quantity is rounded up to the next hundred pesos unless it ends in 00 or 50 (PDR-007 D20).
+- A decimal quantity is rounded up to the next hundred pesos unless it ends in 00 or 50 (PDR-007 D20), in new Ruta and Por mayor sales. Nothing is stored for it: the sale total tells old sales apart.
 - `purchasing` stores the reference stock per order, product, and variant in `purchase_order_stock`. No other context reads it.

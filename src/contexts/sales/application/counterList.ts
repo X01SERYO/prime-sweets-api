@@ -1,13 +1,16 @@
 import { IdGenerator } from '@/shared/application/ports/idGenerator';
-import { CounterDay } from '@/contexts/sales/domain/entities/counterDay';
+import { appendLine, CounterDay } from '@/contexts/sales/domain/entities/counterDay';
 import { BusinessDay } from '@/contexts/sales/domain/entities/businessDay';
 import { PriceList } from '@/contexts/sales/domain/priceList';
 import { fromCents, toCents } from '@/contexts/sales/domain/services/saleQuantity';
+import { exactLineCents, lineTotalCents, wasRounded } from '@/contexts/sales/domain/services/lineTotal';
 import { Pool } from '@/contexts/sales/domain/services/dayPools';
-import { CounterSaleRecord } from '@/contexts/sales/application/ports/outbound/counterSale.repository';
+import { CounterLineRecord, CounterSaleRecord } from '@/contexts/sales/application/ports/outbound/counterSale.repository';
 import { PaymentMethodRecord } from '@/contexts/sales/application/ports/outbound/paymentMethod.repository';
 
 export type FrozenLine = {
+  storedLineId?: string;
+  amountCents: number;
   productId: string;
   productCode: string;
   brandName: string;
@@ -18,30 +21,27 @@ export type FrozenLine = {
   createdAt: Date;
 };
 
+/** Value charged for each line of a stored sale. */
+export function chargedLinesOf(sale: CounterSaleRecord): (CounterLineRecord & { amountCents: number })[] {
+  const rounded = wasRounded(
+    sale.lines.map(line => ({ unitPriceCents: toCents(line.unitPrice), quantity: line.quantity })),
+    toCents(sale.totalAmount)
+  );
+  const valueOf = rounded ? lineTotalCents : exactLineCents;
+  return sale.lines.map(line => ({ ...line, amountCents: valueOf(toCents(line.unitPrice), line.quantity) }));
+}
+
 export function linesOf(sales: CounterSaleRecord[], priceList: PriceList): FrozenLine[] {
-  const lines = new Map<string, FrozenLine>();
+  const lines: (FrozenLine & { unitPriceCents: number })[] = [];
   const ordered = sales
     .filter(sale => sale.priceList === priceList && sale.lines.length > 0)
-    .flatMap(sale => sale.lines)
+    .flatMap(chargedLinesOf)
     .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
   for (const line of ordered) {
-    const current = lines.get(line.productId);
-    if (!current) {
-      lines.set(line.productId, {
-        productId: line.productId,
-        productCode: line.productCode,
-        brandName: line.brandName,
-        productName: line.productName,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        unitCost: line.unitCost,
-        createdAt: line.createdAt
-      });
-      continue;
-    }
-    current.quantity = Math.round((current.quantity + line.quantity) * 1000) / 1000;
+    const { id, ...frozen } = line;
+    appendLine(lines, { ...frozen, storedLineId: id, unitPriceCents: toCents(line.unitPrice) });
   }
-  return [...lines.values()];
+  return lines.map(({ unitPriceCents: _unitPriceCents, ...line }) => line);
 }
 
 export function poolsOf(sales: CounterSaleRecord[], priceList: PriceList): Pool[] {
@@ -66,7 +66,9 @@ export function counterDayOf(day: BusinessDay, sales: CounterSaleRecord[], price
     linesOf(sales, priceList).map(line => ({
       productId: line.productId,
       quantity: line.quantity,
-      unitPriceCents: toCents(line.unitPrice)
+      unitPriceCents: toCents(line.unitPrice),
+      amountCents: line.amountCents,
+      storedLineId: line.storedLineId
     })),
     poolsOf(sales, priceList)
   );
@@ -115,7 +117,7 @@ export function saleFromLines(params: {
     businessDate: params.businessDate,
     lines,
     payments,
-    totalAmount: Math.round(lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0) * 100) / 100,
+    totalAmount: fromCents(params.lines.reduce((sum, line) => sum + line.amountCents, 0)),
     totalCost: Math.round(lines.reduce((sum, line) => sum + (line.unitCost ?? 0) * line.quantity, 0) * 100) / 100,
     createdAt: params.now,
     confirmedAt: params.now

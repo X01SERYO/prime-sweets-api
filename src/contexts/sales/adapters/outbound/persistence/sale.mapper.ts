@@ -1,6 +1,8 @@
 import { Sale, SaleStatus } from '@/contexts/sales/domain/entities/sale';
 import { InvalidSaleError } from '@/contexts/sales/domain/errors/invalidSale.error';
 import { SaleItem } from '@/contexts/sales/domain/entities/saleItem';
+import { wasRounded } from '@/contexts/sales/domain/services/lineTotal';
+import { toCents } from '@/contexts/sales/domain/services/saleQuantity';
 import { InvoiceEntity } from './invoice.entity';
 import { SaleEntity } from './sale.entity';
 import { SaleItemEntity } from './saleItem.entity';
@@ -16,7 +18,12 @@ function toSaleStatus(status: string): SaleStatus {
 
 export class SaleMapper {
   static toDomain(entity: SaleEntity): Sale {
-    const items = (entity.items ?? []).map((itemEntity) =>
+    const rows = entity.items ?? [];
+    const keepsExactValue = !wasRounded(
+      rows.map((row) => ({ unitPriceCents: toCents(Number(row.unitPrice)), quantity: Number(row.quantity) })),
+      toCents(Number(entity.totalAmount))
+    );
+    const items = rows.map((itemEntity) =>
       SaleItem.create({
         id: itemEntity.id,
         productId: itemEntity.productId,
@@ -26,7 +33,8 @@ export class SaleMapper {
         quantity: Number(itemEntity.quantity),
         unitPrice: Number(itemEntity.unitPrice),
         unitCost: itemEntity.unitCost == null ? 0 : Number(itemEntity.unitCost),
-        createdAt: itemEntity.createdAt
+        createdAt: itemEntity.createdAt,
+        keepsExactValue
       })
     );
 

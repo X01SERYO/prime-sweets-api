@@ -54,8 +54,8 @@ export class SetCounterItemQuantityUseCase {
       }
       const change = counterDayOf(day, stored, dto.priceList).setQuantity(today, dto.productId, dto.quantity, cash.id);
       const nextLines = change.lines.map(line => {
-        const known = frozen.find(item => item.productId === line.productId)!;
-        return { ...known, quantity: line.quantity };
+        const known = frozen.find(item => item.storedLineId === line.storedLineId)!;
+        return { ...known, quantity: line.quantity, amountCents: line.amountCents };
       });
       const methods = await this.methods.listActive();
       const rebuilt = saleFromLines({

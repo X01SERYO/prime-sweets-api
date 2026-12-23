@@ -28,7 +28,7 @@ The UI guide is [SPEC-008](../../../prime-sweets-ui/docs/specs/SPEC-008.md).
 | Accounting | Disabled menu item, no route | `accounting` context: two reads (`/accounting/route`, `/accounting/counter`) plus the cash record of each closing (§5.4). Content confirmed 2026-12-21; built last |
 | Expenses | Do not exist | `counter_expenses` per business day, `/counter-expenses` (§5.4) |
 | Closing | Days closed together share only a timestamp | `counter_closings`, one row per "Cerrar cuentas" action |
-| Decimal quantities | Line value is unit price × quantity, computed on read | Rounded up to the next hundred unless it ends in 00 or 50 (PDR-007 D20), stored in `sale_lines.line_total`. Whole quantities unchanged |
+| Decimal quantities | Line value is unit price × quantity, computed on read | Rounded up to the next hundred unless it ends in 00 or 50 (PDR-007 D20). New sales only, no migration. Whole quantities and Detal unchanged |
 | Purchasing | Lines jsonb on latest order only; `last_*` stored on the link | `purchase_order_lines` for every order; last quantities by query; same responses, plus the stock reference |
 | Purchase-order stock (new, PDR-007 D18) | Does not exist | `purchase_order_stock` per order, product, and variant; sent with the order, returned on the order and as last / previous stock on the supplier sheet (per variant and summed per product). Reference only |
 | Sessions | Copy of email and name | Join to `users`; same responses |
@@ -124,7 +124,6 @@ erDiagram
         varchar catalog_name "snapshot"
         varchar item_name "line name / variant"
         numeric quantity
-        numeric line_total "value charged"
         numeric unit_price
         numeric unit_cost }
     payment_methods { uuid id PK
@@ -170,7 +169,7 @@ erDiagram
 business_days                                   -- replaces counter_days (close only)
   business_date  date PK
   status         varchar(20) NOT NULL DEFAULT 'UNREVIEWED'  CHECK IN ('UNREVIEWED','REVIEWED')
-  closing_id     uuid NULL FK counter_closings(id)   -- null only while the day is open; replaces reviewed_at and reviewed_by (migration 14)
+  closing_id     uuid NULL FK counter_closings(id)   -- null only while the day is open; replaces reviewed_at and reviewed_by (migration 13)
   CHECK ((status = 'REVIEWED') = (closing_id IS NOT NULL))
   INDEX (closing_id)
 
@@ -178,7 +177,7 @@ counter_closings                                -- new, one per "Cerrar cuentas"
   id             uuid PK
   closed_at      timestamptz NOT NULL
   closed_by      uuid NOT NULL FK users(id)
-  cash_tracked   boolean NOT NULL                    -- false only for closings created by migration 14
+  cash_tracked   boolean NOT NULL                    -- false only for closings created by migration 13
 
 closing_cash                                    -- new, exists once the cash is recorded; never updated
   closing_id       uuid PK FK counter_closings(id)
@@ -214,7 +213,6 @@ sale_lines                                      -- renamed from sale_items
   ~ wholesale_cost  -> unit_cost   numeric(12,2) NULL   -- counter products may lack cost (as today); null means "unknown", not 0
   = product_id      NOT NULL                          -- the brand is read through products.brand_id (FK RESTRICT keeps the product)
   - total_price, profit
-  + line_total      numeric(12,2) NOT NULL CHECK (line_total >= 0)   -- value charged, rounded when quantity is decimal (migration 13)
   CHECK (quantity > 0)
 
 sale_payments                                   -- new
@@ -331,11 +329,11 @@ lineTotalCents(unitPriceCents, quantity)
   otherwise                  -> ceil(exact / 10000) * 10000    -- next hundred pesos
 ```
 
-- `SaleItem` and the counter lines carry `lineTotal`. `rehydrate` reads the stored value and never recalculates it.
-- `SaleItem.updateQuantity` recalculates the line. `Sale.addItem` on an existing line goes through it.
-- `CounterDay.addCash` and `record` add `lineTotalCents` of the incoming quantity to the line and the pools. `setQuantity` recalculates the line; the pool difference is new value − stored value. `removeProduct` takes off the stored value.
-- Replace every `unitPrice * quantity` used as a line value: `counterDay.ts`, `counterList.ts` (`linesOf` also sums `lineTotal`), `businessDayView.ts`, `recordCounterSale` (total and invoice lines), `saleItem.ts`, and the readers `confirmedSaleItems.adapter.ts` and `invoiceSale.adapter.ts`.
-- Profit of a line = `lineTotal − unitCost × quantity`.
+- `wasRounded(lines, storedTotal)`: true when the rounded lines add up to the sale's `total_amount`. If not, the sale predates the rule and its lines use the exact value. Both the Ruta mapper and `chargedLinesOf` (counter) decide with it.
+- `SaleItem.updateQuantity` recalculates the line. An old Ruta sale that is reopened keeps the exact calculation, also for the items added to it.
+- `CounterDay.addCash` and `record` add `lineTotalCents` of the incoming quantity to the pools. The quantity joins the product's line only when that keeps the amount charged; otherwise it is kept as another line of the same product, and the day view shows them as one. `setQuantity` leaves one line and moves the pools by new value − charged value. `removeProduct` takes off the charged value.
+- Used by `counterDay.ts`, `counterList.ts`, `businessDayView.ts`, `recordCounterSale` (total and invoice lines), and `saleItem.ts`. The invoice and load sheet read the value from the `Sale`.
+- Profit of a line = line value − `unitCost × quantity`.
 - The API receives decimals only; fractions are converted in the UI. Quantity validation is unchanged.
 - HTTP responses keep their fields (`totalPrice`, `totalValue`); only their value follows the rule.
 
@@ -381,10 +379,9 @@ Each step is its own migration with a working `down` unless marked one-way.
 10. **`PurchaseOrderLines`**: create table, backfill from `purchase_orders.lines`, drop `lines`, `line_count`, `total_cost`; add FKs.
 11. **`NormalizeSupplierProducts`**: add `supplier_item_name` (from `last_item_name`), drop derived columns, add FK.
 12. **`PurchaseOrderStock`**: create `purchase_order_stock`. No backfill (existing orders have no stock).
-13. **`SaleLineTotals`**: add `sale_lines.line_total`, backfill `round(unit_price * quantity, 2)` (the value already charged, without the new rounding), then `NOT NULL` and the `CHECK`. Post-check: the sum of lines equals `sales.total_amount` for every sale with lines; raise on mismatch. `down` drops the column.
-14. **`CounterClosingsAndAccounting`**: create `counter_closings`, `closing_cash`, and `counter_expenses`; insert one `counter_closings` row (`cash_tracked = false`) per distinct `(reviewed_at, reviewed_by)` of the reviewed days; set `business_days.closing_id`; raise if a reviewed day has no reviewer or is left without a closing; drop `reviewed_at` and `reviewed_by` and replace the `CHECK`. `down` restores both columns from the closing. Checked read-only on the local backup on 2026-12-21: 20 reviewed days form 12 closings, all with a reviewer.
+13. **`CounterClosingsAndAccounting`**: create `counter_closings`, `closing_cash`, and `counter_expenses`; insert one `counter_closings` row (`cash_tracked = false`) per distinct `(reviewed_at, reviewed_by)` of the reviewed days; set `business_days.closing_id`; raise if a reviewed day has no reviewer or is left without a closing; drop `reviewed_at` and `reviewed_by` and replace the `CHECK`. `down` restores both columns from the closing. Checked read-only on the local backup on 2026-12-21: 20 reviewed days form 12 closings, all with a reviewer.
 
-Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run 1–14 on a Neon branch, compare the post-checks, then run on `main`.
+Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run 1–13 on a Neon branch, compare the post-checks, then run on `main`.
 
 ## 5. HTTP
 
@@ -626,9 +623,9 @@ The whole feature is delivered together (PDR-007 §9). Steps are for review, not
 3. Counter use cases and routes (§5.1 except accounting), `SqlCounterDayQuery`, counter invoice composition.
 4. Migrations 5–6 (backfill and drop) and removal of `retail-sales` (§7.1). Run against a Neon branch with production data; compare with the step 0 baseline.
 5. Migrations 7–12, the purchasing and identity adjustments, and the purchase-order stock (D18).
-6. Decimal quantities: migration 13, `lineTotal.ts`, and every reader of the line value (§2.1). Before accounting, which reads those values.
+6. Decimal quantities (no migration): `lineTotal.ts` and every reader of the line value (§2.1). Before accounting, which reads those values.
 7. Accounting, in two parts:
-   a. Closings: migration 14, `CounterClosing`, `ReviewBusinessDays` in one transaction, and the readers of `reviewed_at` / `reviewed_by`. `/business-days` responses do not change.
+   a. Closings: migration 13, `CounterClosing`, `ReviewBusinessDays` in one transaction, and the readers of `reviewed_at` / `reviewed_by`. `/business-days` responses do not change.
    b. Expenses in `sales`, then the `accounting` context, its routes (§5.4), and tests.
 8. Update `docs/architecture`, `docs/data-model`, `docs/flows`, `docs/README.md`.
 
@@ -645,10 +642,10 @@ Port every existing `retail-sales` test case to the new use cases first; they mu
 - Query: day totals with a split sale; one quantity per product with no method; methods with zero omitted.
 - Migration: fixture day with two products, each sold in cash and Nequi, produces counter sales whose per-method totals equal the step 0 baseline.
 - `lineTotalCents` with a decimal quantity: 1152.2 → 1200, 1106 → 1200, 1100 → 1100, 1150 → 1150, 1150.4 → 1200, 19075 → 19100. With a whole quantity the value is never changed.
-- Counter with decimals: two additions of 0.25 at $4.440 charge 1.200 + 1.200 and the line is worth 2.400; setting the quantity to 0.5 leaves 2.300 and takes 100 off cash; removing takes off the stored value; payments always equal the day's total.
+- Counter with decimals: two additions of 0.25 at $4.440 charge 1.200 + 1.200 and the line is worth 2.400; setting the quantity to 0.5 leaves 2.300 and takes 100 off cash; removing takes off the charged value; payments always equal the day's total.
 - Ruta with decimals: the draft total, invoice, and load sheet show the same rounded value; adding to an existing line recalculates it.
-- Migration 13: a line of 0.25 at $76.300 keeps 19.075 after the migration and after reading it.
-- Closings: closing three days creates one closing; if one is already reviewed, nothing is saved; migration 14 groups the fixture days by `(reviewed_at, reviewed_by)` and its `down` restores them.
+- Old sales: a line of 0.25 at $76.300 stored as 19.075 is read as 19.075, in Ruta and at the counter.
+- Closings: closing three days creates one closing; if one is already reviewed, nothing is saved; migration 13 groups the fixture days by `(reviewed_at, reviewed_by)` and its `down` restores them.
 - Ruta accounting: grouped by delivery date, bounds inclusive, newest first, drafts and voided excluded, totals equal the sum of the days.
 - `ClosingCash`: the PDR-007 §7.3 example gives −2.000 and 118.000; the first tracked closing suggests 0 and the next suggests 118.000; a corrected opening is stored; put aside above counted, a second record, and a record with an earlier one pending are rejected.
 - Counter accounting: a closing from November 29 to December 2 appears whole in both months; the suggested opening comes from a closing outside the range; a day closed late goes after the closings already made; migrated closings are `NOT_TRACKED` and reject cash; open days are absent; compacted days count as cash.

@@ -63,13 +63,16 @@ export class AddCounterItemUseCase {
         cash.id
       );
       const nextLines = next.products.map(line => {
-        const known = frozen.find(item => item.productId === line.productId);
+        const known =
+          frozen.find(item => item.storedLineId === line.storedLineId) ??
+          frozen.find(item => item.productId === line.productId);
         return {
           productId: line.productId,
           productCode: known?.productCode ?? snapshot.productCode,
           brandName: known?.brandName ?? snapshot.brandName,
           productName: known?.productName ?? snapshot.productName,
           quantity: line.quantity,
+          amountCents: line.amountCents,
           unitPrice: known?.unitPrice ?? snapshot.unitPrice,
           unitCost: known?.unitCost ?? snapshot.unitCost,
           createdAt: known?.createdAt ?? new Date()

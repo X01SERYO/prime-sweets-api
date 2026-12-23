@@ -5,7 +5,7 @@ import { NotFoundError } from '@/shared/domain/errors/notFound.error';
 import { UnauthorizedError } from '@/shared/domain/errors/unauthorized.error';
 
 function roundQuantity(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  return Math.round((value + Number.EPSILON) * 1000) / 1000;
 }
 
 function isUnitQuantity(key: string): boolean {

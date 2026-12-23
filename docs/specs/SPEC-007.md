@@ -335,7 +335,7 @@ lineTotalCents(unitPriceCents, quantity)
 - Used by `counterDay.ts`, `counterList.ts`, `businessDayView.ts`, `recordCounterSale` (total and invoice lines), and `saleItem.ts`. The invoice and load sheet read the value from the `Sale`.
 - Profit of a line = line value − `unitCost × quantity`.
 - The API receives decimals only; fractions are converted in the UI. Quantity validation is unchanged.
-- HTTP responses keep their fields (`totalPrice`, `totalValue`); only their value follows the rule.
+- HTTP responses keep their fields (`totalPrice`, `totalValue`); only their value follows the rule. Unit quantities in those responses keep three decimals, so `0.333` is not cut to `0.33`.
 
 ## 3. Ports and adapters
 

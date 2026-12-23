@@ -25,21 +25,21 @@ function response() {
   };
 }
 
-test('httpResponse rounds unit quantities to two decimals and leaves money alone', () => {
+test('httpResponse rounds unit quantities to three decimals and leaves money alone', () => {
   const ok = response();
   httpResponse(ok.res as never, Result.ok({
-    quantity: 1.265,
-    lastQuantity: 10.044,
+    quantity: 0.3334,
+    lastQuantity: 10.0444,
     wholesalePrice: 1500.129,
-    lines: [{ quantity: 2.255, totalPrice: 9.999 }]
+    lines: [{ quantity: 0.333, totalPrice: 9.999 }]
   }));
   assert.deepEqual(ok.state.body, {
     success: true,
     data: {
-      quantity: 1.27,
-      lastQuantity: 10.04,
+      quantity: 0.333,
+      lastQuantity: 10.044,
       wholesalePrice: 1500.129,
-      lines: [{ quantity: 2.26, totalPrice: 9.999 }]
+      lines: [{ quantity: 0.333, totalPrice: 9.999 }]
     }
   });
 });

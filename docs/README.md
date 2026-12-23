@@ -59,7 +59,7 @@ This index is the map of project documents. Runtime descriptions below match the
 | Sales Day | Removed. Delivery date lives on the sale. See [PDR-002](./pdrs/PDR-002.md). |
 | Sales (draft/confirm/void, snapshots, invoice numbering) | Yes — context name is `sales`. Ruta sales use `channel = ROUTE`. |
 | Counter sales, business days, and expenses | Yes — `sales`: `/counter-sales`, `/business-days`, `/counter-expenses`, `/payment-methods`. |
-| Accounting | Yes — context `accounting`: `/accounting/route`, `/accounting/counter`, `/accounting/closings/:id/cash`. |
+| Accounting | Yes — context `accounting`: `/accounting/route`, `/accounting/counter`, `/accounting/closings/:id/cash`, `/accounting/closings/:id/till`. |
 | Fulfillment Output (Load Sheet, invoice render/print) | API: `GenerateLoadSheet` via `GET /load-sheets?deliveryDate=`, `ListInvoices` via `GET /invoices?deliveryDate=`, and `GenerateInvoice` via `GET /invoices/:saleId`. Printing is the UI, through the Windows print dialog (PDR OQ-04). |
 | Hexagonal folder convention (`adapters/`, `application/ports`) | Yes for `catalog`, `customers`, `sales`, `accounting`, `purchasing`, `fulfillment-output`, and `alegra`. |
 | Purchase orders ([SPEC-005](./specs/SPEC-005.md) and stock from SPEC-007) | Yes — context `purchasing`: suppliers, linked products, create and edit of the latest order, and reference stock. |

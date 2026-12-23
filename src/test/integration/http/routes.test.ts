@@ -133,7 +133,8 @@ test('HTTP routers accept a valid call on every route and reject an empty body',
       ['DELETE', '/counter-expenses/11111111-1111-4111-8111-111111111111'],
       ['GET', '/accounting/route?from=2026-12-01&to=2026-12-22'],
       ['GET', '/accounting/counter?from=2026-12-01&to=2026-12-22'],
-      ['POST', '/accounting/closings/11111111-1111-4111-8111-111111111111/cash', { openingBalance: 0, countedCash: 1000, savedCash: 0 }]
+      ['POST', '/accounting/closings/11111111-1111-4111-8111-111111111111/cash', { openingBalance: 0, countedCash: 1000, savedCash: 0 }],
+      ['POST', '/accounting/closings/11111111-1111-4111-8111-111111111111/till', { tillBalance: 481600 }]
     ];
 
     for (const [method, path, body] of ok) {

@@ -17,4 +17,4 @@ Related: [data model](../data-model/README.md), [flows](../flows/README.md).
 
 `purchasing` is a bounded context. It does not import sales, customers, fulfillment, or Alegra. Catalog cost and names are read through `CatalogPurchaseProductReader`. See [ADR-005](../adrs/ADR-005.md) and [flows](../flows/README.md).
 
-`accounting` reads Ruta and Punto de venta and owns the cash record of each closing. Counter sales, business days, and expenses stay in `sales`.
+`accounting` reads Ruta and Punto de venta and owns the cash record and till balance of each closing. Counter sales, business days, and expenses stay in `sales`.

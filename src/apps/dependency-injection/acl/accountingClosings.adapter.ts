@@ -1,20 +1,23 @@
 import { DataSource } from 'typeorm';
-import { ClosingQuery, ClosingRecord } from '@/contexts/accounting/application/ports/outbound/closingQuery.port';
+import { ClosingQuery, ClosingRecord, ClosingTillRepository } from '@/contexts/accounting/application/ports/outbound/closingQuery.port';
 
 type ClosingRow = {
   id: string;
   closed_at: Date;
   closed_by: string;
   cash_tracked: boolean;
+  till_balance: string | number | null;
   business_date: string;
 };
 
-export class AccountingClosingsAdapter implements ClosingQuery {
+const CLOSING_COLUMNS = 'c.id, c.closed_at, c.closed_by, c.cash_tracked, c.till_balance, d.business_date::text AS business_date';
+
+export class AccountingClosingsAdapter implements ClosingQuery, ClosingTillRepository {
   constructor(private readonly dataSource: DataSource) {}
 
   async touching(from: string, to: string): Promise<ClosingRecord[]> {
     const rows = (await this.dataSource.query(
-      `SELECT c.id, c.closed_at, c.closed_by, c.cash_tracked, d.business_date::text AS business_date
+      `SELECT ${CLOSING_COLUMNS}
        FROM counter_closings c
        JOIN business_days d ON d.closing_id = c.id
        WHERE c.id IN (
@@ -29,7 +32,7 @@ export class AccountingClosingsAdapter implements ClosingQuery {
 
   async findById(id: string): Promise<ClosingRecord | null> {
     const rows = (await this.dataSource.query(
-      `SELECT c.id, c.closed_at, c.closed_by, c.cash_tracked, d.business_date::text AS business_date
+      `SELECT ${CLOSING_COLUMNS}
        FROM counter_closings c
        JOIN business_days d ON d.closing_id = c.id
        WHERE c.id = $1
@@ -41,7 +44,7 @@ export class AccountingClosingsAdapter implements ClosingQuery {
 
   async latest(): Promise<ClosingRecord | null> {
     const rows = (await this.dataSource.query(
-      `SELECT c.id, c.closed_at, c.closed_by, c.cash_tracked, d.business_date::text AS business_date
+      `SELECT ${CLOSING_COLUMNS}
        FROM counter_closings c
        JOIN business_days d ON d.closing_id = c.id
        WHERE c.id = (
@@ -57,7 +60,7 @@ export class AccountingClosingsAdapter implements ClosingQuery {
 
   async oldestUnrecordedTracked(): Promise<ClosingRecord | null> {
     const rows = (await this.dataSource.query(
-      `SELECT c.id, c.closed_at, c.closed_by, c.cash_tracked, d.business_date::text AS business_date
+      `SELECT ${CLOSING_COLUMNS}
        FROM counter_closings c
        JOIN business_days d ON d.closing_id = c.id
        WHERE c.cash_tracked = true
@@ -68,9 +71,22 @@ export class AccountingClosingsAdapter implements ClosingQuery {
     return pendingId ? group(rows.filter(row => row.id === pendingId))[0] ?? null : null;
   }
 
+  async previous(closing: ClosingRecord): Promise<ClosingRecord | null> {
+    const rows = (await this.dataSource.query(
+      `SELECT ${CLOSING_COLUMNS}
+       FROM counter_closings c
+       JOIN business_days d ON d.closing_id = c.id
+       WHERE c.closed_at < $1 OR (c.closed_at = $1 AND c.id < $2)
+       ORDER BY c.closed_at DESC, c.id DESC, d.business_date DESC`,
+      [closing.closedAt, closing.id]
+    )) as ClosingRow[];
+    const previousId = rows[0]?.id;
+    return previousId ? group(rows.filter(row => row.id === previousId))[0] ?? null : null;
+  }
+
   async previousTracked(closing: ClosingRecord): Promise<ClosingRecord | null> {
     const rows = (await this.dataSource.query(
-      `SELECT c.id, c.closed_at, c.closed_by, c.cash_tracked, d.business_date::text AS business_date
+      `SELECT ${CLOSING_COLUMNS}
        FROM counter_closings c
        JOIN business_days d ON d.closing_id = c.id
        WHERE c.cash_tracked = true
@@ -80,6 +96,10 @@ export class AccountingClosingsAdapter implements ClosingQuery {
     )) as ClosingRow[];
     const previousId = rows[0]?.id;
     return previousId ? group(rows.filter(row => row.id === previousId))[0] ?? null : null;
+  }
+
+  async saveTill(closingId: string, tillBalance: number): Promise<void> {
+    await this.dataSource.query(`UPDATE counter_closings SET till_balance = $2 WHERE id = $1`, [closingId, tillBalance]);
   }
 }
 
@@ -94,6 +114,7 @@ function group(rows: ClosingRow[]): ClosingRecord[] {
         closedAt: row.closed_at,
         closedBy: row.closed_by,
         cashTracked: row.cash_tracked,
+        tillBalance: row.till_balance == null ? null : Number(row.till_balance),
         dates: [row.business_date]
       });
     }

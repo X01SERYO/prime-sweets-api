@@ -29,6 +29,7 @@ export type CounterAccountingClosing = {
   cashStatus: CashStatus;
   cashEditable: boolean;
   suggestedOpening: number | null;
+  tillBalance: number | null;
   cash: ClosingCashPrimitives | null;
 };
 
@@ -129,6 +130,7 @@ export class GetCounterAccountingUseCase {
       days,
       expenses: closingExpenses,
       expensesTotal,
+      tillBalance: closing.tillBalance,
       ...cashState
     };
   }
@@ -141,6 +143,7 @@ export class GetCounterAccountingUseCase {
     latestClosingId: string | null
   ): Promise<Pick<CounterAccountingClosing, 'cashStatus' | 'cashEditable' | 'suggestedOpening' | 'cash'>> {
     const latest = latestClosingId === closing.id;
+    const suggestedOpening = await this.suggestedOpening(closing);
     if (!closing.cashTracked) {
       return { cashStatus: 'NOT_TRACKED', cashEditable: false, suggestedOpening: null, cash: null };
     }
@@ -148,7 +151,7 @@ export class GetCounterAccountingUseCase {
       return {
         cashStatus: 'RECORDED',
         cashEditable: latest,
-        suggestedOpening: latest ? fromCents(recorded.openingCents) : null,
+        suggestedOpening: latest ? suggestedOpening : null,
         cash: recorded.toPrimitives(toCents(cashSold), toCents(expensesTotal))
       };
     }
@@ -158,9 +161,19 @@ export class GetCounterAccountingUseCase {
       if (!previousCash) {
         return { cashStatus: 'BLOCKED', cashEditable: false, suggestedOpening: null, cash: null };
       }
-      return { cashStatus: 'PENDING', cashEditable: true, suggestedOpening: fromCents(previousCash.balanceCents), cash: null };
+      return { cashStatus: 'PENDING', cashEditable: true, suggestedOpening, cash: null };
     }
-    return { cashStatus: 'PENDING', cashEditable: true, suggestedOpening: 0, cash: null };
+    return { cashStatus: 'PENDING', cashEditable: true, suggestedOpening, cash: null };
+  }
+
+  private async suggestedOpening(closing: ClosingRecord): Promise<number> {
+    const previous = await this.closings.previous(closing);
+    if (previous?.tillBalance != null) return previous.tillBalance;
+    if (previous?.cashTracked) {
+      const previousCash = await this.cash.find(previous.id);
+      if (previousCash) return fromCents(previousCash.balanceCents);
+    }
+    return 0;
   }
 }
 

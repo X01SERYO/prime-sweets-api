@@ -17,6 +17,16 @@ export const recordClosingCashSchema: RequestValidationSchema = {
   body: z.object({
     openingBalance: z.number(),
     countedCash: z.number(),
-    savedCash: z.number()
+    savedCash: z.number(),
+    tillBalance: z.number().optional()
+  })
+};
+
+export const recordClosingTillSchema: RequestValidationSchema = {
+  params: z.object({
+    id: z.string().uuid()
+  }),
+  body: z.object({
+    tillBalance: z.number()
   })
 };

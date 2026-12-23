@@ -244,7 +244,7 @@ Confirmed `ROUTE` sales grouped by delivery date, newest first. Totals are sold 
 
 ### Punto de venta — `GET /accounting/counter`
 
-Every closing that has at least one day in the range is returned whole. Open days do not appear. Each closing has sold, profit, method totals, days, expenses, `expensesTotal`, `cashStatus`, `suggestedOpening`, and `cash`. The response also has `cashToRecord`: the oldest tracked closing that still has no cash, even when that closing is outside the range. It is `null` when every tracked closing already has cash.
+Every closing that has at least one day in the range is returned whole. Open days do not appear. Each closing has sold, profit, method totals, days, expenses, `expensesTotal`, `cashStatus`, `cashEditable`, `suggestedOpening`, `tillBalance`, and `cash`. The response also has `cashToRecord`: the oldest tracked closing that still has no cash, even when that closing is outside the range. It is `null` when every tracked closing already has cash.
 
 `expensesTotal` sums only expenses with `countsInTill`. Range `totals.expenses` is the sum of those closing totals.
 
@@ -252,19 +252,27 @@ Cash status:
 
 | Status | Meaning |
 |---|---|
-| `NOT_TRACKED` | Closing created before cash tracking. Sales and profit only |
-| `RECORDED` | Cash already stored. Difference and balance are computed |
+| `NOT_TRACKED` | Closing created before cash tracking. Counted cash is not recorded. Till balance can still be stored |
+| `RECORDED` | Cash already stored. Difference and balance are computed. The latest closing stays editable |
 | `BLOCKED` | The previous tracked closing has no cash yet |
-| `PENDING` | Cash can be recorded. Suggested opening is the previous balance, or 0 if this is the first tracked closing |
+| `PENDING` | Cash can be recorded. Suggested opening is the previous till balance, else the previous cash balance, else 0 |
 
 ### Record cash — `POST /accounting/closings/:id/cash`
 
-Body: `openingBalance`, `countedCash`, `savedCash`.
+Body: `openingBalance`, `countedCash`, `savedCash`, and optional `tillBalance`.
 
-1. A missing closing is 404. An untracked closing is `CLOSING_NOT_TRACKED` (409). Cash already stored is `CLOSING_CASH_ALREADY_RECORDED` (409). A previous tracked closing without cash is `PREVIOUS_CLOSING_PENDING` (409).
+1. A missing closing is 404. An untracked closing is `CLOSING_NOT_TRACKED` (409). Cash already stored on a closing that is not the latest is `CLOSING_CASH_ALREADY_RECORDED` (409). A previous tracked closing without cash is `PREVIOUS_CLOSING_PENDING` (409).
 2. Amounts must be ≥ 0 with at most 2 decimals, and saved cash cannot exceed counted cash. Otherwise `INVALID_CASH_AMOUNT` (422).
-3. Difference = counted − (opening + cash sold − expenses that count in the till). Balance = counted − saved.
-4. The row is inserted once. It is not updated.
+3. Opening is the previous closing's till balance when that value is stored. Difference = opening + cash sold − expenses that count in the till − saved − counted. Balance = counted − saved.
+4. The first save inserts the row. The latest closing may update it.
+
+### Record till — `POST /accounting/closings/:id/till`
+
+Body: `tillBalance`.
+
+1. A missing closing is 404.
+2. The amount must be ≥ 0 with at most 2 decimals. Otherwise `INVALID_CASH_AMOUNT` (422).
+3. The value is stored on `counter_closings.till_balance`. The next closing uses it as opening.
 
 ## Pending definition / not implemented
 

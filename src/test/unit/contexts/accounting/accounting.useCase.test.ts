@@ -38,6 +38,7 @@ function closing(partial: Partial<ClosingRecord> & Pick<ClosingRecord, 'id' | 'c
   return {
     closedBy: 'user-1',
     cashTracked: true,
+    tillBalance: null,
     ...partial
   };
 }
@@ -85,6 +86,10 @@ test('counter accounting keeps a closing whole, suggests the previous balance, a
       touching: async (from, to) =>
         all.filter(item => item.dates.some(date => date >= from && date <= to)).sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime()),
       findById: async id => all.find(item => item.id === id) ?? null,
+      previous: async current =>
+        all
+          .filter(item => item.closedAt < current.closedAt)
+          .sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime())[0] ?? null,
       previousTracked: async current =>
         all
           .filter(item => item.cashTracked && item.closedAt < current.closedAt)
@@ -150,9 +155,11 @@ test('the first tracked closing suggests zero and a corrected opening is stored'
   const closings = {
     touching: async () => [first],
     findById: async (id: string) => (id === first.id ? first : null),
+    previous: async () => null,
     previousTracked: async () => null,
     oldestUnrecordedTracked: async () => (cash.has(first.id) ? null : first),
-    latest: async () => first
+    latest: async () => first,
+    saveTill: async () => undefined
   };
   const sales = {
     routeDays: async () => [],
@@ -181,17 +188,17 @@ test('the first tracked closing suggests zero and a corrected opening is stored'
   }).run({ from: '2026-12-01', to: '2026-12-22' });
   assert.equal(pending.value?.closings[0]?.suggestedOpening, 0);
 
-  const recorded = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses).run({
+  const recorded = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses, closings).run({
     closingId: 'closing-1',
     openingBalance: 50000,
     countedCash: 218000,
     savedCash: 100000
   });
-  assert.equal(recorded.value?.difference, -2000);
+  assert.equal(recorded.value?.difference, -98000);
   assert.equal(recorded.value?.balance, 118000);
   assert.equal(recorded.value?.openingBalance, 50000);
 
-  const again = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses).run({
+  const again = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses, closings).run({
     closingId: 'closing-1',
     openingBalance: 0,
     countedCash: 220000,
@@ -218,6 +225,7 @@ test('an older recorded closing cannot change its cash', async () => {
     {
       touching: async () => [older, latest],
       findById: async id => (id === older.id ? older : id === latest.id ? latest : null),
+      previous: async () => null,
       previousTracked: async () => null,
       oldestUnrecordedTracked: async () => latest,
       latest: async () => latest
@@ -229,7 +237,8 @@ test('an older recorded closing cannot change its cash', async () => {
       update: async () => undefined
     },
     { routeDays: async () => [], counterDays: async () => [] },
-    { byDates: async () => [] }
+    { byDates: async () => [] },
+    { saveTill: async () => undefined }
   ).run({ closingId: 'closing-old', openingBalance: 0, countedCash: 2000, savedCash: 0 });
   assert.equal(result.error instanceof ClosingCashAlreadyRecordedError, true);
 });
@@ -256,6 +265,8 @@ test('cash is rejected on a migrated closing and while an earlier closing is pen
     {
       touching: async () => all,
       findById: async id => all.find(item => item.id === id) ?? null,
+      previous: async current =>
+        all.filter(item => item.closedAt < current.closedAt).sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime())[0] ?? null,
       previousTracked: async current =>
         all.filter(item => item.cashTracked && item.closedAt < current.closedAt).sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime())[0] ?? null,
       oldestUnrecordedTracked: async () => earlier,
@@ -268,10 +279,67 @@ test('cash is rejected on a migrated closing and while an earlier closing is pen
       update: async () => undefined
     },
     { routeDays: async () => [], counterDays: async () => [] },
-    { byDates: async () => [] }
+    { byDates: async () => [] },
+    { saveTill: async () => undefined }
   );
 
   assert.equal((await record.run({ closingId: 'migrated', openingBalance: 0, countedCash: 0, savedCash: 0 })).error instanceof ClosingNotTrackedError, true);
   assert.equal((await record.run({ closingId: 'later', openingBalance: 0, countedCash: 0, savedCash: 0 })).error instanceof PreviousClosingPendingError, true);
   assert.equal((await record.run({ closingId: 'earlier', openingBalance: 0, countedCash: 10, savedCash: 11 })).error instanceof InvalidCashAmountError, true);
+});
+
+test('the next closing uses the previous till balance as opening', async () => {
+  const previous = closing({
+    id: 'closing-21',
+    closedAt: new Date('2026-12-21T15:00:00.000Z'),
+    cashTracked: false,
+    tillBalance: 481600,
+    dates: ['2026-12-21']
+  });
+  const current = closing({
+    id: 'closing-22',
+    closedAt: new Date('2026-12-22T15:00:00.000Z'),
+    dates: ['2026-12-22']
+  });
+  const cash = new Map<string, ClosingCash>();
+  const closings = {
+    touching: async () => [current, previous],
+    findById: async (id: string) => (id === current.id ? current : id === previous.id ? previous : null),
+    previous: async () => previous,
+    previousTracked: async () => null,
+    oldestUnrecordedTracked: async () => current,
+    latest: async () => current,
+    saveTill: async () => undefined
+  };
+  const sales = {
+    routeDays: async () => [],
+    counterDays: async () => [
+      { date: '2026-12-22', sold: 200000, profit: 1000, cashSold: 200000, byMethod: [{ code: 'CASH', name: 'Efectivo', total: 200000 }] }
+    ]
+  };
+  const expenses = { byDates: async () => [] };
+  const cashRepo = {
+    find: async (id: string) => cash.get(id) ?? null,
+    findMany: async () => cash,
+    insert: async (row: ClosingCash) => {
+      cash.set(row.closingId, row);
+    },
+    update: async (row: ClosingCash) => {
+      cash.set(row.closingId, row);
+    }
+  };
+
+  const pending = await new GetCounterAccountingUseCase(closings, sales, expenses, cashRepo, {
+    findNames: async () => new Map()
+  }).run({ from: '2026-12-21', to: '2026-12-22' });
+  assert.equal(pending.value?.closings.find(item => item.id === 'closing-21')?.tillBalance, 481600);
+  assert.equal(pending.value?.closings.find(item => item.id === 'closing-22')?.suggestedOpening, 481600);
+
+  const recorded = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses, closings).run({
+    closingId: 'closing-22',
+    openingBalance: 0,
+    countedCash: 218000,
+    savedCash: 100000
+  });
+  assert.equal(recorded.value?.openingBalance, 481600);
 });

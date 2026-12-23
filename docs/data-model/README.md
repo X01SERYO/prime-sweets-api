@@ -1,6 +1,6 @@
 # Data model (current)
 
-**Sources:** TypeORM entities, migrations `1760000000001-CreateBrands.ts` through `1760000000038-CounterExpenseSupplier.ts`, `TypeOrmDataSource`, domain `Product` / `Brand` / `Customer` / `Sale` / `SaleItem` / `BusinessDay` / `CounterExpense` / `ClosingCash`, TypeORM repositories.
+**Sources:** TypeORM entities, migrations `1760000000001-CreateBrands.ts` through `1760000000041-ClosingTillBalance.ts`, `TypeOrmDataSource`, domain `Product` / `Brand` / `Customer` / `Sale` / `SaleItem` / `BusinessDay` / `CounterExpense` / `ClosingCash`, TypeORM repositories.
 
 Tables registered on the DataSource and created by migrations are documented below. `sales_days`, `retail_days`, and `counter_days` are not in the current schema.
 
@@ -108,6 +108,7 @@ erDiagram
     timestamptz closed_at
     uuid closed_by FK
     boolean cash_tracked
+    numeric till_balance
   }
 
   closing_cash {
@@ -355,6 +356,7 @@ Unique: `(sequence_id, number)`. Migration `1760000000028` moved the invoice num
 | `closed_at` | timestamptz | NOT NULL |
 | `closed_by` | uuid | NOT NULL, FK to `users(id)` |
 | `cash_tracked` | boolean | NOT NULL. New closings after the accounting release are `true`. Earlier closings are `false` |
+| `till_balance` | numeric(12,2) | nullable. CHECK `>= 0` or null. Migration `1760000000041`. The closing that includes `2026-12-21` is seeded with `481600` |
 
 ### `closing_cash`
 
@@ -365,7 +367,7 @@ Unique: `(sequence_id, number)`. Migration `1760000000028` moved the invoice num
 | `counted_cash` | numeric(12,2) | NOT NULL, CHECK `>= 0` |
 | `saved_cash` | numeric(12,2) | NOT NULL, CHECK `>= 0` and `<= counted_cash` |
 
-Difference and balance are computed when the row is read. They are not stored.
+Difference and balance are computed when the row is read. They are not stored. Difference is `opening + cash sold − expenses − saved − counted`. The latest closing may update this row.
 
 ### `counter_expenses`
 

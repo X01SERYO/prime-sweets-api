@@ -56,6 +56,7 @@ import { DeleteCounterExpenseUseCase } from '@/contexts/sales/application/use-ca
 import { GetRouteAccountingUseCase } from '@/contexts/accounting/application/use-cases/getRouteAccounting/getRouteAccounting.useCase';
 import { GetCounterAccountingUseCase } from '@/contexts/accounting/application/use-cases/getCounterAccounting/getCounterAccounting.useCase';
 import { RecordClosingCashUseCase } from '@/contexts/accounting/application/use-cases/recordClosingCash/recordClosingCash.useCase';
+import { RecordClosingTillUseCase } from '@/contexts/accounting/application/use-cases/recordClosingTill/recordClosingTill.useCase';
 
 export interface AppContainer {
   get(id: 'identity.application.login_use_case'): LoginUseCase;
@@ -104,6 +105,7 @@ export interface AppContainer {
   get(id: 'accounting.application.get_route_accounting_use_case'): GetRouteAccountingUseCase;
   get(id: 'accounting.application.get_counter_accounting_use_case'): GetCounterAccountingUseCase;
   get(id: 'accounting.application.record_closing_cash_use_case'): RecordClosingCashUseCase;
+  get(id: 'accounting.application.record_closing_till_use_case'): RecordClosingTillUseCase;
   get(id: 'purchasing.application.list_suppliers_use_case'): ListSuppliersUseCase;
   get(id: 'purchasing.application.create_supplier_use_case'): CreateSupplierUseCase;
   get(id: 'purchasing.application.rename_supplier_use_case'): RenameSupplierUseCase;

@@ -94,7 +94,8 @@ erDiagram
     counter_closings { uuid id PK
         timestamptz closed_at
         uuid closed_by FK
-        boolean cash_tracked }
+        boolean cash_tracked
+        numeric till_balance }
     closing_cash { uuid closing_id PK
         numeric opening_balance
         numeric counted_cash
@@ -179,8 +180,9 @@ counter_closings                                -- new, one per "Cerrar cuentas"
   closed_at      timestamptz NOT NULL
   closed_by      uuid NOT NULL FK users(id)
   cash_tracked   boolean NOT NULL                    -- false only for closings created by migration 13
+  till_balance   numeric(12,2) NULL CHECK (till_balance IS NULL OR till_balance >= 0)  -- migration 41; 2026-12-21 seeded 481600
 
-closing_cash                                    -- new, exists once the cash is recorded; never updated
+closing_cash                                    -- exists once the cash is recorded; the latest closing may update it
   closing_id       uuid PK FK counter_closings(id)
   opening_balance  numeric(12,2) NOT NULL CHECK (opening_balance >= 0)
   counted_cash     numeric(12,2) NOT NULL CHECK (counted_cash >= 0)
@@ -310,7 +312,7 @@ SalePayment     id, paymentMethodId, amount
 BusinessDay     businessDate, status: UNREVIEWED | REVIEWED, closingId | null
                 static open(date); review(closingId) -> BusinessDayAlreadyReviewedError
                 isEditable(today) -> businessDate === today && status === UNREVIEWED   (today's rule)
-CounterClosing  id, closedAt, closedBy, cashTracked
+CounterClosing  id, closedAt, closedBy, cashTracked, tillBalance
                 static close(id, userId, now)          -- cashTracked = true
 enum SaleChannel   { Route = 'ROUTE', Counter = 'COUNTER' }
 enum PriceList     { Wholesale = 'WHOLESALE', Retail = 'RETAIL' }
@@ -359,11 +361,12 @@ lineTotalCents(unitPriceCents, quantity)
 | `AccountingSalesQuery` (`routeDays(from, to)`, `counterDays(dates)`) | `acl/accountingSales.adapter.ts` (SQL) |
 | `ClosingQuery` (closings touching a range; one by id; the tracked closing closed just before another) | `acl/accountingClosings.adapter.ts` (SQL) |
 | `CounterExpenseQuery` (expenses by dates) | `acl/accountingExpenses.adapter.ts` (SQL) |
-| `ClosingCashRepository` (`find`, `insert`) | `TypeOrmClosingCashRepository` |
+| `ClosingCashRepository` (`find`, `insert`, `update`) | `TypeOrmClosingCashRepository` |
+| `ClosingTillRepository` (`saveTill`) | `acl/accountingClosings.adapter.ts` |
 
 `sales` also gains `CounterExpenseRepository` (`insert`, `list(from, to)`) → `TypeOrmCounterExpenseRepository`.
 
-`accounting/domain/entities/closingCash.ts` is pure and works in integer cents: `balance = counted − saved`, and `difference(cashSold, expenses) = counted − (opening + cashSold − expenses)` (PDR-007 §7.3).
+`accounting/domain/entities/closingCash.ts` is pure and works in integer cents: `balance = counted − saved`, and `difference(cashSold, expenses) = opening + cashSold − expenses − saved − counted` (PDR-007 §7.3). The UI names that difference `Error`.
 
 ## 4. Migrations (in order)
 
@@ -383,8 +386,11 @@ Each step is its own migration with a working `down` unless marked one-way.
 12. **`PurchaseOrderStock`**: create `purchase_order_stock`. No backfill (existing orders have no stock).
 13. **`CounterClosingsAndAccounting`**: create `counter_closings`, `closing_cash`, and `counter_expenses`; insert one `counter_closings` row (`cash_tracked = false`) per distinct `(reviewed_at, reviewed_by)` of the reviewed days; set `business_days.closing_id`; raise if a reviewed day has no reviewer or is left without a closing; drop `reviewed_at` and `reviewed_by` and replace the `CHECK`. `down` restores both columns from the closing. Checked read-only on the local backup on 2026-12-21: 20 reviewed days form 12 closings, all with a reviewer.
 14. **`CounterExpenseSupplier`**: add nullable `counter_expenses.supplier`. Existing rows stay null.
+15. **`DropIdleBusinessDays`** (`1760000000039`): drop idle business days that have no sales and no close.
+16. **`LinkExpenseSuppliers`** (`1760000000040`): add `counter_expenses.supplier_id` and drop the free-text `supplier` column.
+17. **`ClosingTillBalance`** (`1760000000041`): add nullable `counter_closings.till_balance` with CHECK `>= 0` or null; set the closing that includes `2026-12-21` to `481600`.
 
-Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run 1–14 on a Neon branch, compare the post-checks, then run on `main`.
+Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run pending migrations on a Neon branch, compare the post-checks, then run on `main`.
 
 ## 5. HTTP
 
@@ -451,13 +457,14 @@ All eight `/retail-days` routes, each replaced as shown in the "Replaces" column
 |---|---|---|---|
 | `GET /accounting/route` | `?from=&to=` | `RouteAccounting` | `GetRouteAccounting` |
 | `GET /accounting/counter` | `?from=&to=` | `CounterAccounting` | `GetCounterAccounting` |
-| `POST /accounting/closings/:id/cash` | `{ openingBalance, countedCash, savedCash }` | `201` `ClosingCash` | `RecordClosingCash` |
+| `POST /accounting/closings/:id/cash` | `{ openingBalance, countedCash, savedCash, tillBalance? }` | `201` `ClosingCash` | `RecordClosingCash` |
+| `POST /accounting/closings/:id/till` | `{ tillBalance }` | `201` `{ tillBalance }` | `RecordClosingTill` |
 | `GET /counter-expenses` | `?from=&to=` | `{ items: (CounterExpense & { editable })[], total }`, newest first. `editable` is false when the expense day is reviewed | `ListCounterExpenses` |
 | `POST /counter-expenses` | `{ date, amount, invoiceName, supplier, reportedToDian, countsInTill }` | `201` `CounterExpense` | `AddCounterExpense` |
 | `PATCH /counter-expenses/:id` | same body as create | `CounterExpense` | `UpdateCounterExpense` |
 | `DELETE /counter-expenses/:id` | — | `{ id }` | `DeleteCounterExpense` |
 
-`supplier` is optional free text, trimmed, blank becomes null, at most 255 characters. There is no route to change or delete a cash record (PDR-007 Q14). An expense can be changed or deleted only while its day is open. Moving the date requires both days to be open. A missing id is `EXPENSE_NOT_FOUND` (404).
+`supplier` is optional free text, trimmed, blank becomes null, at most 255 characters. The latest closing may post cash again and update the stored amounts (PDR-007 Q14). An earlier recorded closing returns `CLOSING_CASH_ALREADY_RECORDED`. Till balance can be posted on any existing closing, including one that is not tracked. An expense can be changed or deleted only while its day is open. Moving the date requires both days to be open. A missing id is `EXPENSE_NOT_FOUND` (404).
 
 ```text
 RouteAccounting {
@@ -475,7 +482,9 @@ CounterAccounting {
     days: [{ date, sold, profit, byMethod: [...], expensesTotal }],      -- newest first; expensesTotal leaves out the ones that do not count
     expenses: CounterExpense[], expensesTotal,     -- the total leaves out the ones that do not count
     cashStatus: 'NOT_TRACKED' | 'BLOCKED' | 'PENDING' | 'RECORDED',
-    suggestedOpening: number | null,               -- only when PENDING
+    cashEditable: boolean,                         -- true when PENDING, or RECORDED and this is the latest closing
+    suggestedOpening: number | null,               -- previous till, else previous cash balance, else 0; null when NOT_TRACKED or BLOCKED
+    tillBalance: number | null,
     cash: ClosingCash | null                       -- only when RECORDED
   }]
 }
@@ -483,7 +492,7 @@ ClosingCash { openingBalance, countedCash, savedCash, difference, balance }
 CounterExpense { id, date, amount, invoiceName, supplier, reportedToDian, countsInTill }
 ```
 
-`NOT_TRACKED`: closed before the release. `BLOCKED`: an earlier closing is still pending.
+`NOT_TRACKED`: closed before the release. `BLOCKED`: an earlier tracked closing is still pending. Opening used when recording cash is the previous closing's `tillBalance` when that value is stored.
 
 ## 6. Use cases
 
@@ -499,8 +508,9 @@ CounterExpense { id, date, amount, invoiceName, supplier, reportedToDian, counts
 | `ListBusinessDays` | sales | Paged summaries by status, newest first (today's `listRetailDays` behavior). |
 | `ReviewBusinessDays` | sales | Same request, response, and errors as today's `reviewRetailDays`. Creates one `CounterClosing` for the dates received and saves it with its days in one transaction; a day already reviewed → `BUSINESS_DAY_ALREADY_REVIEWED` and nothing is saved. |
 | `GetRouteAccounting` | accounting | Validate range (`ACCOUNTING_RANGE_INVALID`). Confirmed `ROUTE` sales grouped by delivery date. |
-| `GetCounterAccounting` | accounting | Validate range. Return, whole, every closing with at least one day in range, with its expenses, cash status, and suggested opening (previous balance, or 0 for the first tracked closing). |
-| `RecordClosingCash` | accounting | Closing exists (`CLOSING_NOT_FOUND`), is tracked (`CLOSING_NOT_TRACKED`), has no cash record (`CLOSING_CASH_ALREADY_RECORDED`), and no earlier tracked closing is pending (`PREVIOUS_CLOSING_PENDING`). Amounts 0 or more, up to 2 decimals, put aside not above counted (`INVALID_CASH_AMOUNT`). Insert. |
+| `GetCounterAccounting` | accounting | Validate range. Return, whole, every closing with at least one day in range, with its expenses, cash status, till balance, and suggested opening (previous till, else previous cash balance, else 0). |
+| `RecordClosingCash` | accounting | Closing exists (`CLOSING_NOT_FOUND`), is tracked (`CLOSING_NOT_TRACKED`), and no earlier tracked closing is pending (`PREVIOUS_CLOSING_PENDING`). If cash is already stored, only the latest closing may update it; otherwise `CLOSING_CASH_ALREADY_RECORDED`. Amounts 0 or more, up to 2 decimals, put aside not above counted (`INVALID_CASH_AMOUNT`). Opening is the previous till when stored. Insert or update. Optional `tillBalance` is saved on the closing. |
+| `RecordClosingTill` | accounting | Closing exists (`CLOSING_NOT_FOUND`). `tillBalance` is 0 or more, up to 2 decimals (`INVALID_CASH_AMOUNT`). Save on the closing. |
 | `AddCounterExpense` | sales | Amount > 0, `invoiceName` one of `LUZ OMAIRA ARIAS GOMEZ`, `WILBER ORLANDO SILVA ORTIZ`, `CONSUMIDOR FINAL`, optional `supplier` (blank → null, max 255), date not in the future (`INVALID_EXPENSE`). The expense belongs to that date and is summed in the closing that includes the day. In one transaction, lock the business day of that date or open it if missing; reviewed → `BUSINESS_DAY_CLOSED`; insert. `ReviewBusinessDays` takes the same lock, so an expense cannot enter a day while it is being closed. |
 | `UpdateCounterExpense` | sales | Same field rules as create. Missing id → `EXPENSE_NOT_FOUND`. Lock the current day and, if the date changes, the new day; either reviewed → `BUSINESS_DAY_CLOSED`. |
 | `DeleteCounterExpense` | sales | Missing id → `EXPENSE_NOT_FOUND`. Lock the day; reviewed → `BUSINESS_DAY_CLOSED`; delete. |

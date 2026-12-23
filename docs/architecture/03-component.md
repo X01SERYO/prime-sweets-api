@@ -18,8 +18,8 @@ Container_Boundary(api, "Prime Sweets Core API") {
   Component(salesDom, "Sales domain", "Sale aggregate, sale lines, payments, business day, expense", "Financial calculations, invoice numbering, line rounding")
   Component(salesInf, "Sales persistence", "TypeOrmSaleRepository + TypeOrmInvoiceNumberAllocator", "Atomicity & sequence")
 
-  Component(accountingApp, "Accounting application", "GetRouteAccounting, GetCounterAccounting, RecordClosingCash", "Range reads and cash insert")
-  Component(accountingDom, "Accounting domain", "ClosingCash", "Difference and balance")
+  Component(accountingApp, "Accounting application", "GetRouteAccounting, GetCounterAccounting, RecordClosingCash, RecordClosingTill", "Range reads, cash record, till balance")
+  Component(accountingDom, "Accounting domain", "ClosingCash", "Error and cash balance")
 
   Component(fulfillmentApp, "Fulfillment application", "GenerateLoadSheet, ListInvoices, GenerateInvoice", "Load Sheet, invoice list, invoice document")
   Component(fulfillmentDom, "Fulfillment domain", "LoadSheet, InvoiceDocument", "Group by productId; render invoice from itemName")
@@ -127,7 +127,8 @@ src/
 | PATCH/DELETE | `/counter-expenses/:id` | Edit / delete an expense |
 | GET | `/accounting/route` | Ruta accounting for a range |
 | GET | `/accounting/counter` | Counter accounting for a range |
-| POST | `/accounting/closings/:id/cash` | Record closing cash |
+| POST | `/accounting/closings/:id/cash` | Record or correct closing cash |
+| POST | `/accounting/closings/:id/till` | Record the closing till balance |
 | GET/POST | `/suppliers` | List / create supplier |
 | GET/PATCH | `/suppliers/:id` | Get / rename supplier |
 | PUT | `/suppliers/:id/products` | Replace linked products |

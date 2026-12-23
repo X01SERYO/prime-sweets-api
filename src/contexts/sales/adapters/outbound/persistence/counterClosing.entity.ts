@@ -13,4 +13,7 @@ export class CounterClosingEntity {
 
   @Column({ type: 'boolean', name: 'cash_tracked' })
   cashTracked!: boolean;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'till_balance', nullable: true })
+  tillBalance!: string | null;
 }

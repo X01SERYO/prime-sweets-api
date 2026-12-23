@@ -36,7 +36,7 @@ export class ClosingCash {
   }
 
   differenceCents(cashSoldCents: number, expensesCents: number): number {
-    return this.countedCents - (this.openingCents + cashSoldCents - expensesCents);
+    return this.openingCents + cashSoldCents - expensesCents - this.savedCents - this.countedCents;
   }
 
   toPrimitives(cashSoldCents: number, expensesCents: number): ClosingCashPrimitives {

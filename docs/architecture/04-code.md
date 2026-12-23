@@ -133,6 +133,6 @@ Ruta sale confirmation and invoice-number allocation are implemented and describ
 
 ## Counter sale and closing cash
 
-**Sources:** `RecordCounterSaleUseCase`, `lineTotalCents`, `assertPayments`, `ReviewBusinessDaysUseCase`, `RecordClosingCashUseCase`, `ClosingCash`.
+**Sources:** `RecordCounterSaleUseCase`, `lineTotalCents`, `assertPayments`, `ReviewBusinessDaysUseCase`, `RecordClosingCashUseCase`, `RecordClosingTillUseCase`, `ClosingCash`.
 
-`POST /counter-sales` stores one `CONFIRMED` counter sale with lines and payments. Line totals use `lineTotalCents`. Payments must add up to that total. `POST /business-days/review` creates one `CounterClosing` with `cashTracked: true` and marks the selected days `REVIEWED`. `POST /accounting/closings/:id/cash` inserts one `closing_cash` row. Difference and balance are computed in `ClosingCash` and returned with the stored amounts.
+`POST /counter-sales` stores one `CONFIRMED` counter sale with lines and payments. Line totals use `lineTotalCents`. Payments must add up to that total. `POST /business-days/review` creates one `CounterClosing` with `cashTracked: true` and marks the selected days `REVIEWED`. `POST /accounting/closings/:id/cash` inserts or, for the latest closing, updates one `closing_cash` row. Opening is the previous till balance when stored. Difference is `opening + cash sold − expenses − saved − counted`. `POST /accounting/closings/:id/till` stores `till_balance` on the closing.

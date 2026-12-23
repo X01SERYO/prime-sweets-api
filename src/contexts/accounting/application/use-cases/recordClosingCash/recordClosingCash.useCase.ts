@@ -1,10 +1,11 @@
 import { Result } from '@/shared/application/result/result';
 import { DomainError } from '@/shared/domain/errors/domainError';
-import { ClosingQuery } from '@/contexts/accounting/application/ports/outbound/closingQuery.port';
+import { ClosingQuery, ClosingTillRepository } from '@/contexts/accounting/application/ports/outbound/closingQuery.port';
 import { ClosingCashRepository } from '@/contexts/accounting/application/ports/outbound/closingCash.repository';
 import { AccountingSalesQuery } from '@/contexts/accounting/application/ports/outbound/accountingSalesQuery.port';
 import { CounterExpenseQuery } from '@/contexts/accounting/application/ports/outbound/counterExpenseQuery.port';
 import { ClosingCash, ClosingCashPrimitives } from '@/contexts/accounting/domain/entities/closingCash';
+import { assertTillBalance } from '@/contexts/accounting/domain/entities/tillBalance';
 import { ClosingNotFoundError } from '@/contexts/accounting/domain/errors/closingNotFound.error';
 import { ClosingNotTrackedError } from '@/contexts/accounting/domain/errors/closingNotTracked.error';
 import { ClosingCashAlreadyRecordedError } from '@/contexts/accounting/domain/errors/closingCashAlreadyRecorded.error';
@@ -16,7 +17,8 @@ export class RecordClosingCashUseCase {
     private readonly closings: ClosingQuery,
     private readonly cash: ClosingCashRepository,
     private readonly sales: AccountingSalesQuery,
-    private readonly expenses: CounterExpenseQuery
+    private readonly expenses: CounterExpenseQuery,
+    private readonly till: ClosingTillRepository
   ) {}
 
   async run(dto: {
@@ -24,6 +26,7 @@ export class RecordClosingCashUseCase {
     openingBalance: number;
     countedCash: number;
     savedCash: number;
+    tillBalance?: number;
   }): Promise<Result<ClosingCashPrimitives>> {
     const closing = await this.closings.findById(dto.closingId);
     if (!closing) return Result.fail(new ClosingNotFoundError(dto.closingId));
@@ -38,9 +41,12 @@ export class RecordClosingCashUseCase {
     }
 
     try {
-      const recorded = ClosingCash.create(closing.id, dto.openingBalance, dto.countedCash, dto.savedCash);
+      const previousClosing = await this.closings.previous(closing);
+      const openingBalance = previousClosing?.tillBalance ?? dto.openingBalance;
+      const recorded = ClosingCash.create(closing.id, openingBalance, dto.countedCash, dto.savedCash);
       if (existing) await this.cash.update(recorded);
       else await this.cash.insert(recorded);
+      if (dto.tillBalance != null) await this.till.saveTill(closing.id, assertTillBalance(dto.tillBalance));
       const days = await this.sales.counterDays(closing.dates);
       const expenses = await this.expenses.byDates(closing.dates);
       const cashSold = days.reduce((sum, day) => sum + day.cashSold, 0);

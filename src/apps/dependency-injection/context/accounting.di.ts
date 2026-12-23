@@ -3,6 +3,7 @@ import { TypeOrmClosingCashRepository } from '@/contexts/accounting/adapters/out
 import { GetRouteAccountingUseCase } from '@/contexts/accounting/application/use-cases/getRouteAccounting/getRouteAccounting.useCase';
 import { GetCounterAccountingUseCase } from '@/contexts/accounting/application/use-cases/getCounterAccounting/getCounterAccounting.useCase';
 import { RecordClosingCashUseCase } from '@/contexts/accounting/application/use-cases/recordClosingCash/recordClosingCash.useCase';
+import { RecordClosingTillUseCase } from '@/contexts/accounting/application/use-cases/recordClosingTill/recordClosingTill.useCase';
 import { AccountingSalesAdapter } from '@/apps/dependency-injection/acl/accountingSales.adapter';
 import { AccountingClosingsAdapter } from '@/apps/dependency-injection/acl/accountingClosings.adapter';
 import { AccountingExpensesAdapter } from '@/apps/dependency-injection/acl/accountingExpenses.adapter';
@@ -49,5 +50,11 @@ export function registerAccountingDependencies(container: ContainerBuilder): voi
     .addArgument(new Reference('accounting.infrastructure.closing_query'))
     .addArgument(new Reference('accounting.domain.closing_cash_repository'))
     .addArgument(new Reference('accounting.infrastructure.sales_query'))
-    .addArgument(new Reference('accounting.infrastructure.expense_query'));
+    .addArgument(new Reference('accounting.infrastructure.expense_query'))
+    .addArgument(new Reference('accounting.infrastructure.closing_query'));
+
+  container
+    .register('accounting.application.record_closing_till_use_case', RecordClosingTillUseCase)
+    .addArgument(new Reference('accounting.infrastructure.closing_query'))
+    .addArgument(new Reference('accounting.infrastructure.closing_query'));
 }

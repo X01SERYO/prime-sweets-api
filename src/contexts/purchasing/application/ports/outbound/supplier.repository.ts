@@ -10,5 +10,6 @@ export type SupplierListItem = {
 export interface SupplierRepository {
   list(): Promise<SupplierListItem[]>;
   findById(id: string): Promise<Supplier | null>;
+  findByName(name: string): Promise<Supplier | null>;
   save(supplier: Supplier): Promise<void>;
 }

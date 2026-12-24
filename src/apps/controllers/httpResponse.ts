@@ -61,7 +61,8 @@ export function httpResponse<T>(res: Response, result: Result<T>, successStatus 
       error.code === 'BUSINESS_DAY_EMPTY' ||
       error.code === 'CLOSING_NOT_TRACKED' ||
       error.code === 'CLOSING_CASH_ALREADY_RECORDED' ||
-      error.code === 'PREVIOUS_CLOSING_PENDING')
+      error.code === 'PREVIOUS_CLOSING_PENDING' ||
+      error.code === 'SUPPLIER_NAME_TAKEN')
   ) {
     return res.status(409).json({
       success: false,

@@ -32,6 +32,9 @@ test('saving an order snapshots the catalog cost and the extra name, and stores 
     async findById() {
       return supplier;
     },
+    async findByName() {
+      return null;
+    },
     async save() {}
   };
   const orders: PurchaseOrderRepository = {
@@ -72,6 +75,9 @@ test('a product that is not linked and a product without cost are rejected', asy
     },
     async findById() {
       return supplier;
+    },
+    async findByName() {
+      return null;
     },
     async save() {}
   };

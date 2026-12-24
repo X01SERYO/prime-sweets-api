@@ -4,6 +4,7 @@ import {
   SupplierListItem
 } from '@/contexts/purchasing/application/ports/outbound/supplier.repository';
 import { Supplier } from '@/contexts/purchasing/domain/entities/supplier';
+import { SupplierNameTakenError } from '@/contexts/purchasing/domain/errors/supplierNameTaken.error';
 import { SupplierEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.entity';
 import { SupplierProductEntity } from '@/contexts/purchasing/adapters/outbound/persistence/supplierProduct.entity';
 import { SupplierMapper } from '@/contexts/purchasing/adapters/outbound/persistence/supplier.mapper';
@@ -61,6 +62,18 @@ export class TypeOrmSupplierRepository implements SupplierRepository {
     }));
   }
 
+  async findByName(name: string): Promise<Supplier | null> {
+    const entity = await this.dataSource
+      .getRepository(SupplierEntity)
+      .createQueryBuilder('supplier')
+      .where('UPPER(TRIM(supplier.name)) = :name', { name: name.trim().toLocaleUpperCase('es-CO') })
+      .getOne();
+    if (!entity) {
+      return null;
+    }
+    return Supplier.rehydrate({ id: entity.id, name: entity.name, products: [] });
+  }
+
   async findById(id: string): Promise<Supplier | null> {
     const entity = await this.dataSource.getRepository(SupplierEntity).findOne({ where: { id } });
     if (!entity) {
@@ -112,9 +125,28 @@ export class TypeOrmSupplierRepository implements SupplierRepository {
 
   async save(supplier: Supplier): Promise<void> {
     const entity = SupplierMapper.toEntity(supplier);
-    await this.dataSource.transaction(async manager => {
-      await manager.getRepository(SupplierEntity).save(entity);
-      await replaceSupplierProducts(manager, supplier);
-    });
+    try {
+      await this.dataSource.transaction(async manager => {
+        await manager.getRepository(SupplierEntity).save(entity);
+        await replaceSupplierProducts(manager, supplier);
+      });
+    } catch (error) {
+      if (isUniqueNameViolation(error)) {
+        throw new SupplierNameTakenError(supplier.name);
+      }
+      throw error;
+    }
   }
+}
+
+function isUniqueNameViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const code = 'code' in error ? String(error.code) : '';
+  const driverCode =
+    'driverError' in error && error.driverError && typeof error.driverError === 'object' && 'code' in error.driverError
+      ? String(error.driverError.code)
+      : '';
+  return code === '23505' || driverCode === '23505';
 }

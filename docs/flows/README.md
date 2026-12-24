@@ -252,7 +252,7 @@ Cash status:
 
 | Status | Meaning |
 |---|---|
-| `NOT_TRACKED` | Closing created before cash tracking. Counted cash is not recorded. Till balance can still be stored |
+| `NOT_TRACKED` | Closing created before cash tracking. Counted cash is not recorded. A stored till balance can still be shown |
 | `RECORDED` | Cash already stored. Difference and balance are computed. The latest closing stays editable |
 | `BLOCKED` | The previous tracked closing has no cash yet |
 | `PENDING` | Cash can be recorded. Suggested opening is the previous till balance, else the previous cash balance, else 0 |
@@ -262,7 +262,7 @@ Cash status:
 Body: `openingBalance`, `countedCash`, `savedCash`, and optional `tillBalance`.
 
 1. A missing closing is 404. An untracked closing is `CLOSING_NOT_TRACKED` (409). Cash already stored on a closing that is not the latest is `CLOSING_CASH_ALREADY_RECORDED` (409). A previous tracked closing without cash is `PREVIOUS_CLOSING_PENDING` (409).
-2. Amounts must be ≥ 0 with at most 2 decimals, and saved cash cannot exceed counted cash. Otherwise `INVALID_CASH_AMOUNT` (422).
+2. Amounts must be ≥ 0 with at most 2 decimals, and saved cash cannot exceed opening plus counted cash. Otherwise `INVALID_CASH_AMOUNT` (422).
 3. Opening is the previous closing's till balance when that value is stored. Difference = opening + cash sold − expenses that count in the till − saved − counted. Balance = counted − saved.
 4. The first save inserts the row. The latest closing may update it.
 

@@ -20,7 +20,7 @@ export class ClosingCash {
   static create(closingId: string, openingBalance: number, countedCash: number, savedCash: number): ClosingCash {
     if (
       ![openingBalance, countedCash, savedCash].every(amount => amount >= 0 && hasAtMostTwoDecimals(amount)) ||
-      savedCash > countedCash
+      savedCash > openingBalance + countedCash
     ) {
       throw new InvalidCashAmountError();
     }
@@ -36,7 +36,11 @@ export class ClosingCash {
   }
 
   differenceCents(cashSoldCents: number, expensesCents: number): number {
-    return this.openingCents + cashSoldCents - expensesCents - this.savedCents - this.countedCents;
+    return this.countedCents - (this.openingCents + cashSoldCents - expensesCents - this.savedCents);
+  }
+
+  tillCents(cashSoldCents: number, expensesCents: number): number {
+    return this.countedCents - this.differenceCents(cashSoldCents, expensesCents);
   }
 
   toPrimitives(cashSoldCents: number, expensesCents: number): ClosingCashPrimitives {

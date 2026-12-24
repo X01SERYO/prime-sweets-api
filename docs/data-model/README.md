@@ -1,6 +1,6 @@
 # Data model (current)
 
-**Sources:** TypeORM entities, migrations `1760000000001-CreateBrands.ts` through `1760000000041-ClosingTillBalance.ts`, `TypeOrmDataSource`, domain `Product` / `Brand` / `Customer` / `Sale` / `SaleItem` / `BusinessDay` / `CounterExpense` / `ClosingCash`, TypeORM repositories.
+**Sources:** TypeORM entities, migrations `1760000000001-CreateBrands.ts` through `1760000000042-SavedCashUpToTillAndCounted.ts`, `TypeOrmDataSource`, domain `Product` / `Brand` / `Customer` / `Sale` / `SaleItem` / `BusinessDay` / `CounterExpense` / `ClosingCash`, TypeORM repositories.
 
 Tables registered on the DataSource and created by migrations are documented below. `sales_days`, `retail_days`, and `counter_days` are not in the current schema.
 
@@ -365,7 +365,7 @@ Unique: `(sequence_id, number)`. Migration `1760000000028` moved the invoice num
 | `closing_id` | uuid | PK, FK to `counter_closings(id)` |
 | `opening_balance` | numeric(12,2) | NOT NULL, CHECK `>= 0` |
 | `counted_cash` | numeric(12,2) | NOT NULL, CHECK `>= 0` |
-| `saved_cash` | numeric(12,2) | NOT NULL, CHECK `>= 0` and `<= counted_cash` |
+| `saved_cash` | numeric(12,2) | NOT NULL, CHECK `>= 0` and `<= opening_balance + counted_cash`. Migration `1760000000042` |
 
 Difference and balance are computed when the row is read. They are not stored. Difference is `opening + cash sold − expenses − saved − counted`. The latest closing may update this row.
 

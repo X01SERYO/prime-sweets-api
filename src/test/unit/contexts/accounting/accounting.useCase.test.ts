@@ -188,15 +188,22 @@ test('the first tracked closing suggests zero and a corrected opening is stored'
   }).run({ from: '2026-12-01', to: '2026-12-22' });
   assert.equal(pending.value?.closings[0]?.suggestedOpening, 0);
 
-  const recorded = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses, closings).run({
+  let savedTill: number | null = null;
+  const tillRepo = {
+    saveTill: async (_id: string, tillBalance: number) => {
+      savedTill = tillBalance;
+    }
+  };
+  const recorded = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses, tillRepo).run({
     closingId: 'closing-1',
     openingBalance: 50000,
     countedCash: 218000,
     savedCash: 100000
   });
-  assert.equal(recorded.value?.difference, -98000);
+  assert.equal(recorded.value?.difference, 98000);
   assert.equal(recorded.value?.balance, 118000);
   assert.equal(recorded.value?.openingBalance, 50000);
+  assert.equal(savedTill, 120000);
 
   const again = await new RecordClosingCashUseCase(closings, cashRepo, sales, expenses, closings).run({
     closingId: 'closing-1',

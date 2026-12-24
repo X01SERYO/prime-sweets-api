@@ -186,7 +186,7 @@ closing_cash                                    -- exists once the cash is recor
   closing_id       uuid PK FK counter_closings(id)
   opening_balance  numeric(12,2) NOT NULL CHECK (opening_balance >= 0)
   counted_cash     numeric(12,2) NOT NULL CHECK (counted_cash >= 0)
-  saved_cash       numeric(12,2) NOT NULL CHECK (saved_cash >= 0 AND saved_cash <= counted_cash)
+  saved_cash       numeric(12,2) NOT NULL CHECK (saved_cash >= 0 AND saved_cash <= opening_balance + counted_cash)
 
 counter_expenses                                -- new; updated or deleted only while the day is open
   id                uuid PK
@@ -389,6 +389,8 @@ Each step is its own migration with a working `down` unless marked one-way.
 15. **`DropIdleBusinessDays`** (`1760000000039`): drop idle business days that have no sales and no close.
 16. **`LinkExpenseSuppliers`** (`1760000000040`): add `counter_expenses.supplier_id` and drop the free-text `supplier` column.
 17. **`ClosingTillBalance`** (`1760000000041`): add nullable `counter_closings.till_balance` with CHECK `>= 0` or null; set the closing that includes `2026-12-21` to `481600`.
+18. **`SavedCashUpToTillAndCounted`** (`1760000000042`): change `closing_cash.saved_cash` so it may be up to `opening_balance + counted_cash`.
+19. **`SetDec22CountedSavedAndTill`** (`1760000000043`): set the closing of `2026-12-22` to counted cash `586190`, saved cash so the till formula yields `581090`, and till balance `581090`.
 
 Before running in production: take the backup in [operations/backups.md](../operations/backups.md), run pending migrations on a Neon branch, compare the post-checks, then run on `main`.
 
@@ -509,7 +511,7 @@ CounterExpense { id, date, amount, invoiceName, supplier, reportedToDian, counts
 | `ReviewBusinessDays` | sales | Same request, response, and errors as today's `reviewRetailDays`. Creates one `CounterClosing` for the dates received and saves it with its days in one transaction; a day already reviewed → `BUSINESS_DAY_ALREADY_REVIEWED` and nothing is saved. |
 | `GetRouteAccounting` | accounting | Validate range (`ACCOUNTING_RANGE_INVALID`). Confirmed `ROUTE` sales grouped by delivery date. |
 | `GetCounterAccounting` | accounting | Validate range. Return, whole, every closing with at least one day in range, with its expenses, cash status, till balance, and suggested opening (previous till, else previous cash balance, else 0). |
-| `RecordClosingCash` | accounting | Closing exists (`CLOSING_NOT_FOUND`), is tracked (`CLOSING_NOT_TRACKED`), and no earlier tracked closing is pending (`PREVIOUS_CLOSING_PENDING`). If cash is already stored, only the latest closing may update it; otherwise `CLOSING_CASH_ALREADY_RECORDED`. Amounts 0 or more, up to 2 decimals, put aside not above counted (`INVALID_CASH_AMOUNT`). Opening is the previous till when stored. Insert or update. Optional `tillBalance` is saved on the closing. |
+| `RecordClosingCash` | accounting | Closing exists (`CLOSING_NOT_FOUND`), is tracked (`CLOSING_NOT_TRACKED`), and no earlier tracked closing is pending (`PREVIOUS_CLOSING_PENDING`). If cash is already stored, only the latest closing may update it; otherwise `CLOSING_CASH_ALREADY_RECORDED`. Amounts 0 or more, up to 2 decimals, put aside not above opening plus counted (`INVALID_CASH_AMOUNT`). Opening is the previous till when stored. Insert or update. Optional `tillBalance` is saved on the closing. |
 | `RecordClosingTill` | accounting | Closing exists (`CLOSING_NOT_FOUND`). `tillBalance` is 0 or more, up to 2 decimals (`INVALID_CASH_AMOUNT`). Save on the closing. |
 | `AddCounterExpense` | sales | Amount > 0, `invoiceName` one of `LUZ OMAIRA ARIAS GOMEZ`, `WILBER ORLANDO SILVA ORTIZ`, `CONSUMIDOR FINAL`, optional `supplier` (blank → null, max 255), date not in the future (`INVALID_EXPENSE`). The expense belongs to that date and is summed in the closing that includes the day. In one transaction, lock the business day of that date or open it if missing; reviewed → `BUSINESS_DAY_CLOSED`; insert. `ReviewBusinessDays` takes the same lock, so an expense cannot enter a day while it is being closed. |
 | `UpdateCounterExpense` | sales | Same field rules as create. Missing id → `EXPENSE_NOT_FOUND`. Lock the current day and, if the date changes, the new day; either reviewed → `BUSINESS_DAY_CLOSED`. |

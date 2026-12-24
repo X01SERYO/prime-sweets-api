@@ -10,7 +10,7 @@ import { ClosingNotFoundError } from '@/contexts/accounting/domain/errors/closin
 import { ClosingNotTrackedError } from '@/contexts/accounting/domain/errors/closingNotTracked.error';
 import { ClosingCashAlreadyRecordedError } from '@/contexts/accounting/domain/errors/closingCashAlreadyRecorded.error';
 import { PreviousClosingPendingError } from '@/contexts/accounting/domain/errors/previousClosingPending.error';
-import { toCents } from '@/contexts/accounting/domain/services/dateRange';
+import { fromCents, toCents } from '@/contexts/accounting/domain/services/dateRange';
 
 export class RecordClosingCashUseCase {
   constructor(
@@ -46,14 +46,16 @@ export class RecordClosingCashUseCase {
       const recorded = ClosingCash.create(closing.id, openingBalance, dto.countedCash, dto.savedCash);
       if (existing) await this.cash.update(recorded);
       else await this.cash.insert(recorded);
-      if (dto.tillBalance != null) await this.till.saveTill(closing.id, assertTillBalance(dto.tillBalance));
       const days = await this.sales.counterDays(closing.dates);
       const expenses = await this.expenses.byDates(closing.dates);
       const cashSold = days.reduce((sum, day) => sum + day.cashSold, 0);
       const expensesTotal = expenses
         .filter(expense => expense.countsInTill)
         .reduce((sum, expense) => sum + expense.amount, 0);
-      return Result.ok(recorded.toPrimitives(toCents(cashSold), toCents(expensesTotal)));
+      const cashSoldCents = toCents(cashSold);
+      const expensesCents = toCents(expensesTotal);
+      await this.till.saveTill(closing.id, assertTillBalance(fromCents(recorded.tillCents(cashSoldCents, expensesCents))));
+      return Result.ok(recorded.toPrimitives(cashSoldCents, expensesCents));
     } catch (error) {
       if (error instanceof DomainError) return Result.fail(error);
       throw error;
